@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#162238" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>雪夜圣诞小镇 · 动物森友会风小剧场</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="app-backdrop" aria-hidden="true">
+    <div class="backdrop-stars"></div>
+  </div>
+
+  <!-- 手机竖屏优先容器（桌面端居中展示） -->
+  <main id="app-shell" class="app-shell">
+    <!-- 顶部轻 HUD -->
+    <header id="top-hud" class="top-hud hidden">
+      <div class="hud-left">
+        <button id="btn-back-town" class="hud-pill hidden" type="button" aria-label="返回雪夜小镇">
+          <span class="pill-icon">✈️</span>
+          <span>返回小镇</span>
+        </button>
+        <div id="hud-progress" class="hud-pill hud-progress" title="已点亮的圣诞角落">
+          <span class="pill-icon">⭐</span>
+          <span id="hud-progress-text">0 / 4</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-audio-toggle" class="hud-icon-btn" type="button" aria-label="开关音效" title="开关音效">
+          🔊
+        </button>
+        <button id="btn-reset-menu" class="hud-icon-btn" type="button" aria-label="进度与测试菜单" title="进度与测试菜单">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- 场景挂载容器 -->
+    <div id="scene-viewport" class="scene-viewport">
+      <!-- 4号小镇主舞台 -->
+      <section id="scene-town" class="scene active" aria-label="雪夜圣诞小镇导览地图">
+        <canvas id="town-canvas" class="stage-canvas"></canvas>
+        <!-- 航线提示浮条 -->
+        <div id="town-hint-bar" class="town-hint-bar">
+          <span class="hint-dot"></span>
+          <span id="town-hint-text">一笔画航线串联小屋，或直接轻点小屋起飞</span>
+        </div>
+        <!-- 航线继续/留步浮层（从室内返回且有剩余航线时显示） -->
+        <div id="route-resume-bar" class="route-resume-bar hidden">
+          <div class="route-resume-info">
+            <span class="route-badge">✈️ 航线待续</span>
+            <span id="route-next-label">下一站：小猫的暖灯卧室</span>
+          </div>
+          <div class="route-resume-actions">
+            <button id="btn-fly-next" class="btn-clay btn-clay-red" type="button">飞往下一站</button>
+            <button id="btn-stay-town" class="btn-clay btn-clay-cream" type="button">先逛逛</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 室内剧场动态挂载层（1/2/3/5号剧场） -->
+      <section id="scene-theater" class="scene" aria-label="圣诞室内小剧场"></section>
+    </div>
+
+    <!-- 动森风全局圆角对话气泡框 -->
+    <div id="ac-dialogue" class="ac-dialogue hidden" role="dialog" aria-live="polite">
+      <div class="ac-dialogue-box">
+        <div id="ac-speaker-tag" class="ac-speaker-tag">柴犬机长</div>
+        <p id="ac-dialogue-text" class="ac-dialogue-text"></p>
+        <span id="ac-dialogue-next" class="ac-dialogue-next">▼</span>
+      </div>
+    </div>
+
+    <!-- 游戏感转场层（Iris Wipe / Sleigh Sweep / Cloud Curtain） -->
+    <div id="transition-layer" class="transition-layer hidden" aria-hidden="true">
+      <!-- 1. 剪影缩放 Iris Wipe -->
+      <svg id="iris-svg" class="transition-effect hidden" viewBox="0 0 430 932" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <mask id="iris-mask">
+            <rect width="430" height="932" fill="white" />
+            <g id="iris-cutout" transform="translate(215, 466) scale(18)">
+              <!-- 动态切换圣诞树 / 小猫头 / 星星剪影路径 -->
+              <path id="iris-shape-path" d="" fill="black" />
+            </g>
+          </mask>
+        </defs>
+        <rect width="430" height="932" fill="#0F1829" mask="url(#iris-mask)" />
+      </svg>
+
+      <!-- 2. 小企鹅滑雪橇 / 松枝门帘扫屏 -->
+      <div id="sleigh-sweep" class="transition-effect sleigh-sweep hidden">
+        <div class="sleigh-curtain">
+          <div class="pine-garland">
+            <span>🌲</span><span>🔔</span><span>✨</span><span>🎀</span><span>🌲</span><span>🔔</span><span>✨</span>
+          </div>
+          <div class="sleigh-rider">
+            <div class="sleigh-penguin">🐧</div>
+            <div class="sleigh-runner">🛷</div>
+          </div>
+          <div class="sleigh-snow-spray"></div>
+        </div>
+      </div>
+
+      <!-- 3. 蓬松云层与飞雪遮挡（返回小镇上空） -->
+      <div id="cloud-curtain" class="transition-effect cloud-curtain hidden">
+        <div class="cloud-bank cloud-left">
+          <div class="cloud-puff p1"></div>
+          <div class="cloud-puff p2"></div>
+          <div class="cloud-puff p3"></div>
+          <div class="cloud-puff p4"></div>
+        </div>
+        <div class="cloud-bank cloud-right">
+          <div class="cloud-puff p1"></div>
+          <div class="cloud-puff p2"></div>
+          <div class="cloud-puff p3"></div>
+          <div class="cloud-puff p4"></div>
+        </div>
+        <div class="cloud-plane-badge">✈️</div>
+      </div>
+    </div>
+
+    <!-- 开场门扉（同时用于 iOS Safari AudioContext 解锁） -->
+    <div id="splash-overlay" class="splash-overlay">
+      <div class="splash-card">
+        <div class="splash-emblem">
+          <div class="emblem-halo"></div>
+          <span class="emblem-icon">✈️</span>
+          <span class="emblem-sub">🎄</span>
+        </div>
+        <div class="splash-tag">2026 WINTER DIORAMA</div>
+        <h1 class="splash-title">雪夜圣诞小镇</h1>
+        <p class="splash-desc">
+          驯鹿们集体请年假去泡温泉了，<br />
+          快帮柴犬机长画条航线，把圣诞惊喜送到 4 个温暖角落吧。
+        </p>
+        <button id="btn-start-journey" class="btn-clay btn-clay-red btn-start" type="button">
+          ✨ 开启音效并起飞
+        </button>
+        <p class="splash-note">纯触屏/鼠标互动 · 无需任何设备权限</p>
+      </div>
+    </div>
+
+    <!-- 轻量设置/测试弹窗（便于验收与重置进度） -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>小镇手账与调试</h2>
+          <button id="btn-close-modal" class="modal-close" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="status-grid" id="modal-status-grid"></div>
+          <div class="modal-section-title">转场演出预览</div>
+          <div class="modal-btn-row">
+            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-tree" type="button">🎄 圣诞树剪影</button>
+            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-cat" type="button">🐱 小猫剪影</button>
+            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="sleigh" type="button">🛷 雪橇扫屏</button>
+            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="clouds" type="button">☁️ 云层返回</button>
+          </div>
+          <div class="modal-section-title">进度管理</div>
+          <div class="modal-btn-row">
+            <button id="btn-trigger-finale" class="btn-clay btn-clay-gold btn-sm" type="button">🎉 预览全通关横幅</button>
+            <button id="btn-reset-progress" class="btn-clay btn-clay-red btn-sm" type="button">🧹 重置全部进度</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
