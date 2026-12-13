@@ -146,14 +146,28 @@ export function mountTreeTheater({
     vy: 0.14 + Math.random() * 0.14,
   }));
 
+  let draggingOrnament = null;
+  let dragPos = null;
+
   function resize() {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    width = rect.width;
-    height = rect.height;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    width = w;
+    height = h;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
+  }
+
+  function clientToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width ? width / rect.width : 1;
+    const scaleY = rect.height ? height / rect.height : 1;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
   }
 
   /**
@@ -170,10 +184,37 @@ export function mountTreeTheater({
 
   function isInsideTree(px, py) {
     const { cx, topY, bottomY, treeH, halfBaseW } = getTreeGeo();
-    if (py < topY + treeH * 0.08 || py > bottomY + 6) return false;
-    const t = (py - topY) / treeH;
-    const maxHalfW = halfBaseW * (0.14 + t * 0.88);
+    if (py < topY + treeH * 0.04 || py > bottomY + 14) return false;
+    const t = Math.max(0, Math.min(1, (py - topY) / treeH));
+    const maxHalfW = halfBaseW * (0.18 + t * 0.92) + 10;
     return Math.abs(px - cx) <= maxHalfW;
+  }
+
+  function placeOrnamentAt(ornament, px, py) {
+    const item = {
+      id: `${ornament.id}_${Date.now()}`,
+      kind: ornament.id,
+      emoji: ornament.emoji,
+      nx: px / width,
+      ny: py / height,
+      tilt: (Math.random() - 0.5) * 0.36,
+      phase: Math.random() * Math.PI * 2,
+    };
+    placements.push(item);
+    if (placements.length > 30) placements.shift();
+    store.saveTreePlacements(placements);
+    audio.playOrnamentHang();
+    spawnSparkles(px, py, 10, ornament.color);
+    renderBasket();
+
+    if (placements.length === 5 && !treeLit && !fifthPromptShown) {
+      fifthPromptShown = true;
+      dialogue.toast('挂好啦，按住树顶的小星星，给它一点亮光。', {
+        speaker: '小企鹅',
+        voice: 'penguin',
+        holdMs: 3200,
+      });
+    }
   }
 
   function isNearStarTopper(px, py) {
@@ -227,11 +268,15 @@ export function mountTreeTheater({
     }).join('');
 
     basketGridEl.querySelectorAll('.basket-item').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
         audio.unlock();
         audio.playTap();
         const id = btn.getAttribute('data-ornament-id');
-        selectedOrnament = BASKET_ORNAMENTS.find((o) => o.id === id) || BASKET_ORNAMENTS[0];
+        const found = BASKET_ORNAMENTS.find((o) => o.id === id) || BASKET_ORNAMENTS[0];
+        selectedOrnament = found;
+        draggingOrnament = found;
+        dragPos = clientToCanvas(e.clientX, e.clientY);
         renderBasket();
       });
     });
@@ -247,7 +292,7 @@ export function mountTreeTheater({
       holdStarBtnEl.classList.remove('hidden');
     } else {
       const remain = 5 - total;
-      statusPillEl.innerHTML = `已选「${selectedOrnament.name}」· 轻点绿色树枝挂上（还差 <strong>${remain}</strong> 件）`;
+      statusPillEl.innerHTML = `点树枝或直接拖「${selectedOrnament.name}」挂上树（还差 <strong>${remain}</strong> 件）`;
       holdStarBtnEl.classList.add('hidden');
     }
   }
@@ -690,7 +735,15 @@ export function mountTreeTheater({
       ctx.restore();
     }
 
-    // 9. 星光粒子
+    // 9. 正在从挂件筐拖往圣诞树的手绘预览
+    if (draggingOrnament && dragPos && dragPos.y < height * 0.72) {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      drawMiniOrnament(draggingOrnament.id, dragPos.x, dragPos.y, 0, 0);
+      ctx.restore();
+    }
+
+    // 10. 星光粒子
     for (const p of sparkles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life);
@@ -788,9 +841,9 @@ export function mountTreeTheater({
 
   canvas.addEventListener('pointerdown', (e) => {
     audio.unlock();
-    const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    const px = pt.x;
+    const py = pt.y;
 
     // 1. 点击已解锁的纪念挂件或火漆贺卡
     const souvenirs = getUnlockedSouvenirs();
@@ -810,41 +863,33 @@ export function mountTreeTheater({
 
     // 3. 在绿色树枝范围内挂上挂件
     if (selectedOrnament && isInsideTree(px, py)) {
-      const item = {
-        id: `${selectedOrnament.id}_${Date.now()}`,
-        kind: selectedOrnament.id,
-        emoji: selectedOrnament.emoji,
-        nx: px / width,
-        ny: py / height,
-        tilt: (Math.random() - 0.5) * 0.36,
-        phase: Math.random() * Math.PI * 2,
-      };
-      placements.push(item);
-      if (placements.length > 30) placements.shift();
-      store.saveTreePlacements(placements);
-      audio.playOrnamentHang();
-      spawnSparkles(px, py, 10, selectedOrnament.color);
-      renderBasket();
-
-      if (placements.length === 5 && !treeLit && !fifthPromptShown) {
-        fifthPromptShown = true;
-        dialogue.toast('挂好啦，按住树顶的小星星，给它一点亮光。', {
-          speaker: '小企鹅',
-          voice: 'penguin',
-          holdMs: 3200,
-        });
-      }
-    } else if (py < height * 0.66) {
-      // 点到树枝外面的温柔提示
+      placeOrnamentAt(selectedOrnament, px, py);
+    } else if (py < height * 0.68) {
       statusPillEl.innerHTML = '挂在绿色的树枝上就好啦 ✨';
     }
   });
 
-  const stopHold = () => {
-    isHoldingStar = false;
+  const onGlobalMove = (e) => {
+    if (!draggingOrnament) return;
+    dragPos = clientToCanvas(e.clientX, e.clientY);
   };
-  window.addEventListener('pointerup', stopHold);
-  window.addEventListener('pointercancel', stopHold);
+
+  const onGlobalUp = (e) => {
+    isHoldingStar = false;
+    if (!draggingOrnament) return;
+    const dropPt = clientToCanvas(e.clientX, e.clientY);
+    const item = draggingOrnament;
+    draggingOrnament = null;
+    dragPos = null;
+
+    if (isInsideTree(dropPt.x, dropPt.y)) {
+      placeOrnamentAt(item, dropPt.x, dropPt.y);
+    }
+  };
+
+  window.addEventListener('pointermove', onGlobalMove);
+  window.addEventListener('pointerup', onGlobalUp);
+  window.addEventListener('pointercancel', onGlobalUp);
 
   undoBtnEl.addEventListener('click', () => {
     audio.unlock();
@@ -894,26 +939,13 @@ export function mountTreeTheater({
   renderBasket();
   rafId = requestAnimationFrame(loop);
 
-  if (treeLit) {
-    dialogue.toast('小快乐都在这里。想再添一件，还是点树上的纪念品重温祝福？', {
-      speaker: '小企鹅',
-      voice: 'penguin',
-      holdMs: 3400,
-    });
-  } else {
-    dialogue.toast('选一件喜欢的小挂件，再点绿色树枝挂上去吧～', {
-      speaker: '小企鹅',
-      voice: 'penguin',
-      holdMs: 3000,
-    });
-  }
-
   return () => {
     destroyed = true;
     if (rafId) cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
-    window.removeEventListener('pointerup', stopHold);
-    window.removeEventListener('pointercancel', stopHold);
+    window.removeEventListener('pointermove', onGlobalMove);
+    window.removeEventListener('pointerup', onGlobalUp);
+    window.removeEventListener('pointercancel', onGlobalUp);
     container.innerHTML = '';
   };
 }

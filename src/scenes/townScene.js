@@ -236,10 +236,11 @@ export class TownScene {
   }
 
   resize() {
-    const rect = this.canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    this.width = rect.width;
-    this.height = rect.height;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.width = w;
+    this.height = h;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
 
     this.canvas.width = Math.round(this.width * this.dpr);

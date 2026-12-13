@@ -95,21 +95,25 @@ class TransitionDirector {
     this.viewport.style.filter = 'brightness(1.22) blur(2px)';
 
     await sleep(460);
-    await onMidpoint();
 
-    // 切入室内后瞬间复位并柔和展开
+    // 先将容器缩放复位为 1，再挂载室内剧场，避免画布在 2.45x 缩放态下误测尺寸
     this.viewport.style.transition = 'none';
     this.viewport.style.transformOrigin = '50% 50%';
-    this.viewport.style.transform = 'scale(1.06)';
+    this.viewport.style.transform = 'scale(1)';
     this.viewport.style.filter = 'brightness(1.12)';
-
-    // 强制重排
     void this.viewport.offsetWidth;
-    this.viewport.style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease';
+
+    await onMidpoint();
+
+    // 柔和微缩放展开进入室内
+    this.viewport.style.transform = 'scale(1.05)';
+    void this.viewport.offsetWidth;
+    this.viewport.style.transition = 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), filter 0.34s ease';
     this.viewport.style.transform = 'scale(1)';
     this.viewport.style.filter = 'none';
 
-    await sleep(390);
+    await sleep(370);
+    window.dispatchEvent(new Event('resize'));
     this.busy = false;
   }
 

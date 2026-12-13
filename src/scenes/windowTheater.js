@@ -151,10 +151,11 @@ export function mountWindowTheater({
   }));
 
   function resize() {
-    const rect = bgCanvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    width = rect.width;
-    height = rect.height;
+    const w = bgCanvas.clientWidth;
+    const h = bgCanvas.clientHeight;
+    if (!w || !h) return;
+    width = w;
+    height = h;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
 
     bgCanvas.width = Math.round(width * dpr);
