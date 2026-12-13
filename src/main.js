@@ -158,12 +158,13 @@ function mountTheaterView(theaterId) {
   }
 }
 
-async function enterTheaterFromTown(theaterId, originXPercent, originYPercent) {
+async function enterTheaterFromTown(theaterId) {
   if (transitions.isBusy()) return;
   dialogue.clear();
   hideRouteResumeBar();
 
-  await transitions.zoomIn(originXPercent, originYPercent, () => {
+  const shape = THEATER_META[theaterId]?.irisShape || 'tree';
+  await transitions.iris(shape, () => {
     mountTheaterView(theaterId);
   });
 }

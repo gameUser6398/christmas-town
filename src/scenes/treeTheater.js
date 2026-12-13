@@ -13,7 +13,7 @@ import { store, THEATER_META } from '../core/storage.js';
 const BASKET_ORNAMENTS = [
   { id: 'bell', emoji: '🔔', name: '小铃铛', color: '#ffd166' },
   { id: 'guitar', emoji: '🎸', name: '迷你吉他', color: '#e8a87c' },
-  { id: 'kitty', emoji: '🐱', name: '小猫挂饰', color: '#f2cfa0' },
+  { id: 'ginger', emoji: '🍪', name: '小姜饼', color: '#dfa46c' },
   { id: 'coffee', emoji: '☕', name: '热美式', color: '#d4a373' },
   { id: 'sock', emoji: '🧦', name: '毛线袜', color: '#e06d5b' },
   { id: 'star', emoji: '⭐', name: '小星星', color: '#ffe599' },
@@ -23,17 +23,17 @@ const SOUVENIR_HOOKS = [
   {
     ornamentId: 'drumstick',
     emoji: '🥁',
-    title: '小鼓槌纪念挂件',
-    source: '来自 1 号剧场 · 圣诞小鼓手',
+    title: '小企鹅送的祝福',
+    source: '来自 圣诞小鼓手',
     blessing: '圣诞快乐！祝你耳机里总播着喜欢的歌，下次去想去的城市，一路都是好天气～',
     relX: -0.34,
     relY: 0.44,
   },
   {
     ornamentId: 'sleepy_cat',
-    emoji: '🐱',
-    title: '睡着的小猫挂件',
-    source: '来自 2 号剧场 · 12.25 MHz 调频',
+    emoji: '🌙',
+    title: '困困小猫送的祝福',
+    source: '来自 睡前调频小猫',
     blessing: '圣诞快乐，今晚不用再赶路啦，祝你做个暖呼呼的好梦…… z Z z',
     relX: 0.36,
     relY: 0.54,
@@ -41,8 +41,8 @@ const SOUVENIR_HOOKS = [
   {
     ornamentId: 'plane',
     emoji: '✈️',
-    title: '柴犬小飞机挂件',
-    source: '来自雪夜圣诞小镇 · 加班派送',
+    title: '柴犬机长送的祝福',
+    source: '来自 圣诞夜加班航班',
     blessing: 'Merry Christmas! 今晚加班派送圆满完成～祝你下一趟旅程一路晴天，永远顺风～',
     relX: 0.04,
     relY: 0.32,
@@ -50,8 +50,8 @@ const SOUVENIR_HOOKS = [
   {
     ornamentId: 'wax_card',
     emoji: '💌',
-    title: '火漆正式圣诞贺卡',
-    source: '来自 5 号剧场 · 起雾的圣诞窗',
+    title: '冬夜寄来的正式贺卡',
+    source: '来自 窗边小鹿来信',
     isFormalCard: true,
     relX: -0.18,
     relY: 0.72,
@@ -73,16 +73,16 @@ export function mountTreeTheater({
   container.innerHTML = `
     <div class="theater-stage" id="tree-stage">
       <canvas class="theater-canvas" id="tree-canvas"></canvas>
-      <div class="theater-title-ribbon">✦ 记忆收藏展示圣诞树 ✦</div>
+      <div class="theater-title-ribbon">✦ 圣诞树与小企鹅 · 心意收藏树 ✦</div>
 
       <div class="tree-status-pill" id="tree-status-pill">
-        先选筐里的挂件，再点绿色树枝（还差 <strong>5</strong> 件）
+        先选筐里的小装饰，再点或拖到树枝上（还差 <strong>5</strong> 件）
       </div>
 
       <!-- 编织挂件筐 -->
       <div class="tree-basket-panel" id="tree-basket-panel">
         <div class="basket-header">
-          <span class="basket-title">🧺 编织挂件筐</span>
+          <span class="basket-title">🧺 圣诞装饰筐</span>
           <button class="basket-undo-btn hidden" id="btn-undo-ornament" type="button">↩ 撤下刚挂的</button>
         </div>
         <div class="basket-grid" id="basket-grid"></div>
@@ -91,14 +91,14 @@ export function mountTreeTheater({
         </button>
       </div>
 
-      <!-- 纪念挂件 / 贺卡重温弹窗 -->
+      <!-- 祝福 / 贺卡重温弹窗 -->
       <div class="memory-modal hidden" id="tree-memory-modal" role="dialog" aria-modal="true">
         <div class="memory-card" id="tree-memory-card"></div>
       </div>
 
       <!-- 点亮后的温柔行动条 -->
       <div class="theater-finish-bar hidden" id="tree-finish-bar">
-        <div class="finish-reward">✨ 小快乐都挂在树上啦 · 点树上纪念品可随时重温</div>
+        <div class="finish-reward">✨ 小快乐都亮起来啦 · 点树上的祝福可随时重温</div>
         <div class="finish-actions">
           <button class="btn-clay btn-clay-cream" id="tree-btn-keep" type="button">再添一件</button>
           ${
@@ -285,7 +285,7 @@ export function mountTreeTheater({
     undoBtnEl.classList.toggle('hidden', total === 0);
 
     if (treeLit) {
-      statusPillEl.innerHTML = '✨ 小快乐都亮起来啦 · 点击树上纪念品可重温祝福';
+      statusPillEl.innerHTML = '✨ 小快乐都亮起来啦 · 点树上亮晶晶的祝福可随时重温';
       holdStarBtnEl.classList.add('hidden');
     } else if (total >= 5) {
       statusPillEl.innerHTML = '🌟 挂好啦！<strong>长按树顶的小星星</strong>，给它一点亮光';
@@ -318,7 +318,7 @@ export function mountTreeTheater({
           <div class="souvenir-source">${souvenir.source}</div>
           <h3 class="souvenir-title">${souvenir.title}</h3>
           <p class="souvenir-quote">「${souvenir.blessing}」</p>
-          <button class="btn-clay btn-clay-cream btn-sm" id="btn-close-memory" type="button">挂回树上</button>
+          <button class="btn-clay btn-clay-cream btn-sm" id="btn-close-memory" type="button">收好这份祝福</button>
         </div>
       `;
     }
@@ -435,23 +435,24 @@ export function mountTreeTheater({
       ctx.beginPath();
       ctx.arc(0, 5, 2.5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (kind === 'kitty') {
-      ctx.fillStyle = '#e2b887';
+    } else if (kind === 'ginger' || kind === 'kitty') {
+      // 可爱小姜饼人饼干
+      ctx.fillStyle = '#c9884c';
       ctx.beginPath();
-      ctx.arc(0, 2, 9.5, 0, Math.PI * 2);
+      ctx.arc(0, -3.5, 6.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(-8, -3);
-      ctx.lineTo(-9, -11);
-      ctx.lineTo(-2, -6);
-      ctx.moveTo(8, -3);
-      ctx.lineTo(9, -11);
-      ctx.lineTo(2, -6);
+      ctx.roundRect(-7, 2, 14, 9, 4);
       ctx.fill();
-      ctx.fillStyle = '#4e3c2e';
+      ctx.fillStyle = '#fff9ee';
       ctx.beginPath();
-      ctx.arc(-3.5, 1, 1.3, 0, Math.PI * 2);
-      ctx.arc(3.5, 1, 1.3, 0, Math.PI * 2);
+      ctx.arc(-2.2, -4.5, 1.1, 0, Math.PI * 2);
+      ctx.arc(2.2, -4.5, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d94f4f';
+      ctx.beginPath();
+      ctx.arc(0, 5, 1.3, 0, Math.PI * 2);
+      ctx.arc(0, 8.5, 1.3, 0, Math.PI * 2);
       ctx.fill();
     } else if (kind === 'coffee') {
       ctx.fillStyle = '#f5ede0';

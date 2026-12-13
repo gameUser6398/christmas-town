@@ -19,7 +19,7 @@ export function mountWindowTheater({
 
   container.innerHTML = `
     <div class="theater-stage window-theater" id="window-stage">
-      <div class="theater-title-ribbon">✦ 起雾的圣诞窗 · 冬夜来信 ✦</div>
+      <div class="theater-title-ribbon">✦ 窗边小鹿 · 冬夜的起雾圣诞窗 ✦</div>
 
       <!-- 窗外风景层：动态画布兜底 + 本地视频层 -->
       <canvas class="theater-canvas" id="window-bg-canvas"></canvas>
@@ -49,10 +49,10 @@ export function mountWindowTheater({
         ❄️ 用手指轻轻擦一擦窗上的雾气（<span id="wipe-pct">0</span>%）
       </div>
 
-      <!-- 阶段 2 浮层：看窗外雪景时出现“查看窗台信封” -->
+      <!-- 阶段 2 浮层：窗外小鹿路过并在窗台放下信封后自然出现 -->
       <div class="window-sill-cta hidden" id="window-sill-cta">
         <button class="btn-clay btn-clay-gold" id="btn-summon-envelope" type="button">
-          💌 窗台飘来一封火漆信，去看看
+          🦌 路过的小鹿在窗台放了一封信 · 去拆开
         </button>
       </div>
 
@@ -124,6 +124,9 @@ export function mountWindowTheater({
   let isWiping = false;
   let lastWipePt = null;
   let envelopeAutoTimer = null;
+  let deerProgress = 0.08;
+  let letterOnSill = false;
+  let letterGlowT = 0;
 
   // 网格采样记录擦拭覆盖率（20x32）
   const GRID_X = 20;
@@ -240,19 +243,24 @@ export function mountWindowTheater({
   function completeFrostWipe() {
     stage = 'view';
     isWiping = false;
+    deerProgress = 0.05;
+    letterOnSill = false;
+    letterGlowT = 0;
     frostCanvas.classList.add('dissolved');
     wipePillEl.classList.add('hidden');
     audio.playHouseLit();
 
-    // 尝试播放本地窗外视频，若无视频文件则优雅保持动态雪夜画布兜底
+    // 尝试播放本地窗外视频，若无视频文件则优雅保持小鹿雪夜动态画布兜底
     tryPlayWindowVideo();
 
-    // 柔和展示窗景 3.2 秒后浮现“查看窗台信封”按钮
+    // 窗外小鹿缓缓走到窗前并轻轻放下一封信（约 3.4 秒后自然浮现窗台信封与拆信按钮）
     envelopeAutoTimer = setTimeout(() => {
       if (!destroyed && stage === 'view') {
+        letterOnSill = true;
+        audio.playSleighBells();
         sillCtaEl.classList.remove('hidden');
       }
-    }, 3200);
+    }, 3400);
   }
 
   function tryPlayWindowVideo() {
@@ -304,6 +312,9 @@ export function mountWindowTheater({
       envelopeAutoTimer = null;
     }
     stage = 'frost';
+    deerProgress = 0.08;
+    letterOnSill = false;
+    letterGlowT = 0;
     clearedCells.fill(0);
     clearedCount = 0;
     wipePctEl.textContent = '0';
@@ -377,9 +388,27 @@ export function mountWindowTheater({
     bgCtx.closePath();
     bgCtx.fill();
 
-    // 远处温暖发光的小木屋与松树
-    drawDistantCottage(width * 0.34, hillY + 4);
-    drawDistantCottage(width * 0.68, hillY + 24);
+    // 远处松树林与温暖发光的小木屋
+    drawWindowPine(width * 0.14, hillY + 12, 0.95);
+    drawWindowPine(width * 0.52, hillY + 8, 0.78);
+    drawWindowPine(width * 0.87, hillY + 6, 1.05);
+    drawDistantCottage(width * 0.32, hillY + 4);
+    drawDistantCottage(width * 0.72, hillY + 18);
+
+    // 前景雪坡与缓缓走过的圣诞小鹿（戴红围巾与金铃铛）
+    const fgHillY = height * 0.77;
+    bgCtx.fillStyle = '#eef3f9';
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, fgHillY + 14);
+    bgCtx.quadraticCurveTo(width * 0.45, fgHillY - 22, width, fgHillY + 10);
+    bgCtx.lineTo(width, height);
+    bgCtx.lineTo(0, height);
+    bgCtx.closePath();
+    bgCtx.fill();
+
+    const deerX = -32 + (width + 64) * deerProgress;
+    const deerY = fgHillY + 2 - Math.sin(deerProgress * Math.PI) * 14;
+    drawWalkingReindeer(deerX, deerY);
 
     // 飘落大雪
     for (const f of snow) {
@@ -389,6 +418,113 @@ export function mountWindowTheater({
       bgCtx.fill();
     }
 
+    bgCtx.restore();
+  }
+
+  function drawWindowPine(x, y, s = 1) {
+    bgCtx.save();
+    bgCtx.translate(x, y);
+    bgCtx.scale(s, s);
+    bgCtx.fillStyle = '#1b3546';
+    for (let i = 0; i < 3; i++) {
+      const ly = -i * 18;
+      const w = 26 - i * 6;
+      bgCtx.beginPath();
+      bgCtx.moveTo(0, ly - 24);
+      bgCtx.lineTo(w, ly);
+      bgCtx.lineTo(-w, ly);
+      bgCtx.closePath();
+      bgCtx.fill();
+    }
+    bgCtx.restore();
+  }
+
+  function drawWalkingReindeer(x, y) {
+    const stride = Math.sin(time * 5.2);
+    const bob = Math.abs(Math.sin(time * 5.2)) * 2.5;
+    bgCtx.save();
+    bgCtx.translate(x, y - bob);
+
+    bgCtx.fillStyle = 'rgba(30, 48, 76, 0.16)';
+    bgCtx.beginPath();
+    bgCtx.ellipse(0, 26 + bob, 26, 6.5, 0, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    bgCtx.strokeStyle = '#7e5438';
+    bgCtx.lineWidth = 4;
+    bgCtx.lineCap = 'round';
+    const legs = [
+      [-12, 8, -14 + stride * 7, 24],
+      [-6, 8, -4 - stride * 7, 24],
+      [10, 8, 12 - stride * 7, 24],
+      [16, 8, 18 + stride * 7, 24],
+    ];
+    for (const [x1, y1, x2, y2] of legs) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(x1, y1);
+      bgCtx.lineTo(x2, y2);
+      bgCtx.stroke();
+    }
+
+    bgCtx.fillStyle = '#a9744f';
+    bgCtx.beginPath();
+    bgCtx.ellipse(2, 2, 22, 12, -0.05, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.fillStyle = '#f6efe3';
+    bgCtx.beginPath();
+    bgCtx.arc(-20, -2, 4.5, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    bgCtx.fillStyle = '#a9744f';
+    bgCtx.beginPath();
+    bgCtx.roundRect(14, -18, 11, 22, 5);
+    bgCtx.fill();
+    bgCtx.beginPath();
+    bgCtx.ellipse(24, -19, 12, 8.5, 0.12, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    bgCtx.fillStyle = '#d94f4f';
+    bgCtx.beginPath();
+    bgCtx.roundRect(12, -8, 15, 6.5, 3);
+    bgCtx.fill();
+    bgCtx.beginPath();
+    bgCtx.moveTo(14, -3);
+    bgCtx.lineTo(6, 5);
+    bgCtx.lineTo(12, 7);
+    bgCtx.closePath();
+    bgCtx.fill();
+    bgCtx.fillStyle = '#ffd166';
+    bgCtx.beginPath();
+    bgCtx.arc(24, -4, 3.2, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    bgCtx.strokeStyle = '#6b452c';
+    bgCtx.lineWidth = 2.4;
+    bgCtx.beginPath();
+    bgCtx.moveTo(19, -26);
+    bgCtx.lineTo(16, -40);
+    bgCtx.moveTo(17, -33);
+    bgCtx.lineTo(11, -36);
+    bgCtx.moveTo(24, -26);
+    bgCtx.lineTo(27, -41);
+    bgCtx.moveTo(26, -34);
+    bgCtx.lineTo(32, -37);
+    bgCtx.stroke();
+
+    bgCtx.fillStyle = '#2d2018';
+    bgCtx.beginPath();
+    bgCtx.arc(27, -20, 1.8, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.fillStyle = '#e05757';
+    bgCtx.beginPath();
+    bgCtx.arc(35, -18, 2.8, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    const puffA = 0.25 + 0.3 * Math.sin(time * 3);
+    bgCtx.fillStyle = `rgba(255, 253, 247, ${puffA.toFixed(2)})`;
+    bgCtx.beginPath();
+    bgCtx.arc(43 + ((time * 6) % 8), -19 - ((time * 3) % 5), 3.5, 0, Math.PI * 2);
+    bgCtx.fill();
     bgCtx.restore();
   }
 
@@ -561,6 +697,42 @@ export function mountWindowTheater({
     decorCtx.fill();
     decorCtx.restore();
 
+    // 3. 小鹿在窗台放下的火漆小信封（带柔和暖金闪烁，让拆信自然不突兀）
+    if (letterOnSill && stage === 'view') {
+      const lx = width * 0.5;
+      const ly = sillY - 8;
+      const slide = Math.min(1, letterGlowT * 1.4);
+      const ey = ly + (1 - slide) * 18;
+      decorCtx.save();
+      decorCtx.translate(lx, ey);
+      const pulse = 0.55 + 0.45 * Math.sin(time * 4);
+      const halo = decorCtx.createRadialGradient(0, 0, 4, 0, 0, 34);
+      halo.addColorStop(0, `rgba(255, 224, 136, ${(0.55 * pulse).toFixed(2)})`);
+      halo.addColorStop(1, 'rgba(255, 224, 136, 0)');
+      decorCtx.fillStyle = halo;
+      decorCtx.beginPath();
+      decorCtx.arc(0, 0, 34, 0, Math.PI * 2);
+      decorCtx.fill();
+
+      decorCtx.fillStyle = '#faf2e2';
+      decorCtx.strokeStyle = '#d4b483';
+      decorCtx.lineWidth = 1.6;
+      decorCtx.beginPath();
+      decorCtx.roundRect(-22, -13, 44, 26, 5);
+      decorCtx.fill();
+      decorCtx.stroke();
+      decorCtx.beginPath();
+      decorCtx.moveTo(-21, -12);
+      decorCtx.lineTo(0, 2);
+      decorCtx.lineTo(21, -12);
+      decorCtx.stroke();
+      decorCtx.fillStyle = '#c83e3e';
+      decorCtx.beginPath();
+      decorCtx.arc(0, 1, 4.2, 0, Math.PI * 2);
+      decorCtx.fill();
+      decorCtx.restore();
+    }
+
     decorCtx.restore();
   }
 
@@ -569,6 +741,11 @@ export function mountWindowTheater({
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     time += dt;
+
+    // 窗外小鹿缓缓走过雪坡
+    deerProgress += dt * 0.085;
+    if (deerProgress > 1.08) deerProgress = -0.08;
+    if (letterOnSill) letterGlowT += dt;
 
     for (const f of snow) {
       f.y += f.vy * dt;

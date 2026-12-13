@@ -17,7 +17,7 @@ const LANDMARKS = [
     nx: 0.26,
     ny: 0.45,
     radius: 44,
-    label: '鼓手木桩',
+    label: '圣诞小鼓手',
     chimneyOffset: { x: 0, y: -32 },
   },
   {
@@ -25,7 +25,7 @@ const LANDMARKS = [
     nx: 0.74,
     ny: 0.41,
     radius: 46,
-    label: '暖灯卧室',
+    label: '调频小猫',
     chimneyOffset: { x: 18, y: -38 },
   },
   {
@@ -33,7 +33,7 @@ const LANDMARKS = [
     nx: 0.29,
     ny: 0.70,
     radius: 46,
-    label: '圣诞展示树',
+    label: '许愿圣诞树',
     chimneyOffset: { x: 0, y: -44 },
   },
   {
@@ -41,7 +41,7 @@ const LANDMARKS = [
     nx: 0.73,
     ny: 0.67,
     radius: 46,
-    label: '起雾小木窗',
+    label: '窗边小鹿来信',
     chimneyOffset: { x: -16, y: -38 },
   },
 ];

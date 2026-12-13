@@ -97,7 +97,7 @@ export function mountRadioTheater({
   container.innerHTML = `
     <div class="theater-stage" id="radio-stage">
       <canvas class="theater-canvas" id="radio-canvas"></canvas>
-      <div class="theater-title-ribbon">✦ 小猫的睡前调频 · 12.25 MHz ✦</div>
+      <div class="theater-title-ribbon">✦ 睡前调频小猫 · 12.25 MHz ✦</div>
 
       <div class="radio-panel" id="radio-panel">
         <div class="radio-panel-top">
@@ -128,7 +128,7 @@ export function mountRadioTheater({
       </div>
 
       <div class="theater-finish-bar hidden" id="radio-finish-bar">
-        <div class="finish-reward">✨ 已解锁收藏挂件：🐱 睡着的小猫挂件</div>
+        <div class="finish-reward">✨ 已收到小猫送的睡前祝福 · 已存到圣诞树上啦</div>
         <div class="finish-actions">
           <button class="btn-clay btn-clay-cream" id="radio-btn-replay" type="button">再调一次</button>
           ${
@@ -754,62 +754,63 @@ export function mountRadioTheater({
     ctx.translate(catCx, bedTopY - 22 + (state.catMode === 'asleep' ? 9 : 0) + breath * 0.6);
     ctx.rotate(sway);
 
+    // 软萌奶油白桃小猫毛色（温柔奶呼呼，去掉生硬深色虎斑）
     const furGrad = ctx.createLinearGradient(-32, -32, 28, 30);
-    furGrad.addColorStop(0, '#e5bc85');
-    furGrad.addColorStop(1, '#bd8c5a');
+    furGrad.addColorStop(0, '#fffaf2');
+    furGrad.addColorStop(0.65, '#f8ead7');
+    furGrad.addColorStop(1, '#ecd4b8');
 
-    // 猫耳
+    // 圆润小猫耳 + 粉桃耳窝
     const earTwitch = state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
     ctx.fillStyle = furGrad;
     ctx.beginPath();
     ctx.moveTo(-30, -14);
-    ctx.lineTo(-34, -44 + earTwitch);
+    ctx.lineTo(-34, -43 + earTwitch);
     ctx.lineTo(-10, -26);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(30, -14);
-    ctx.lineTo(34, -44 - earTwitch);
+    ctx.lineTo(34, -43 - earTwitch);
     ctx.lineTo(10, -26);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#d28f78';
+    ctx.fillStyle = '#f6b8b0';
     ctx.beginPath();
     ctx.moveTo(-27, -18);
-    ctx.lineTo(-30, -35 + earTwitch);
+    ctx.lineTo(-29, -34 + earTwitch);
     ctx.lineTo(-14, -24);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(27, -18);
-    ctx.lineTo(30, -35 - earTwitch);
+    ctx.lineTo(29, -34 - earTwitch);
     ctx.lineTo(14, -24);
     ctx.closePath();
     ctx.fill();
 
-    // 圆润猫头
+    // 圆润奶猫头 + 柔和奶杏色耳侧小斑点
     ctx.fillStyle = furGrad;
     ctx.beginPath();
     ctx.ellipse(0, -4, 40, 32, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 额头虎斑纹
-    ctx.strokeStyle = '#a37148';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(235, 198, 158, 0.42)';
     ctx.beginPath();
-    ctx.moveTo(-8, -32);
-    ctx.lineTo(-6, -22);
-    ctx.moveTo(0, -34);
-    ctx.lineTo(0, -22);
-    ctx.moveTo(8, -32);
-    ctx.lineTo(6, -22);
-    ctx.stroke();
+    ctx.ellipse(-18, -24, 11, 7, -0.35, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 眼睛
-    ctx.strokeStyle = '#534133';
-    ctx.fillStyle = '#4c3e32';
+    // 粉扑扑软萌腮红
+    ctx.fillStyle = 'rgba(244, 152, 152, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(-24, 4, 7.5, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(24, 4, 7.5, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 眼睛（温润深可可色 + 星星高光）
+    ctx.strokeStyle = '#533e30';
+    ctx.fillStyle = '#463327';
     ctx.lineWidth = 2.6;
     if (state.catMode === 'asleep' || state.catMode === 'groove') {
       ctx.beginPath();
@@ -820,13 +821,13 @@ export function mountRadioTheater({
       ctx.stroke();
     } else if (state.catMode === 'shocked') {
       ctx.beginPath();
-      ctx.ellipse(-14, -6, 6, 8, 0, 0, Math.PI * 2);
-      ctx.ellipse(14, -6, 6, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(-14, -6, 6.2, 8.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, -6, 6.2, 8.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fff5dc';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-12, -9, 2.2, 0, Math.PI * 2);
-      ctx.arc(16, -9, 2.2, 0, Math.PI * 2);
+      ctx.arc(-12, -9, 2.4, 0, Math.PI * 2);
+      ctx.arc(16, -9, 2.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (state.catMode === 'adventure') {
       ctx.fillStyle = '#ffd166';
@@ -836,44 +837,46 @@ export function mountRadioTheater({
       ctx.fillText('★', 14, -1);
     } else {
       ctx.beginPath();
-      ctx.arc(-14, -5, 4.4, 0, Math.PI * 2);
-      ctx.arc(14, -5, 4.4, 0, Math.PI * 2);
+      ctx.arc(-14, -5, 4.8, 0, Math.PI * 2);
+      ctx.arc(14, -5, 4.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#dfb57e';
-      ctx.fillRect(-20, -11, 12, 4.5);
-      ctx.fillRect(8, -11, 12, 4.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-15.5, -6.5, 1.7, 0, Math.PI * 2);
+      ctx.arc(12.5, -6.5, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8ead7';
+      ctx.fillRect(-20, -11.5, 12, 4.2);
+      ctx.fillRect(8, -11.5, 12, 4.2);
     }
 
-    // 小鼻头、胡须与嘴
-    ctx.fillStyle = '#b47461';
+    // 粉嫩小鼻头、柔和胡须与猫猫嘴
+    ctx.fillStyle = '#ee9595';
     ctx.beginPath();
-    ctx.moveTo(-4, 2);
-    ctx.lineTo(4, 2);
-    ctx.lineTo(0, 6);
-    ctx.closePath();
+    ctx.arc(0, 3, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#a3724b';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(168, 134, 108, 0.72)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(-34, 1);
-    ctx.lineTo(-46, -2);
+    ctx.lineTo(-45, -2);
     ctx.moveTo(-34, 7);
-    ctx.lineTo(-46, 9);
+    ctx.lineTo(-45, 9);
     ctx.moveTo(34, 1);
-    ctx.lineTo(46, -2);
+    ctx.lineTo(45, -2);
     ctx.moveTo(34, 7);
-    ctx.lineTo(46, 9);
+    ctx.lineTo(45, 9);
     ctx.stroke();
 
     if (state.catMode === 'miau') {
       const open = 3.5 + Math.abs(Math.sin(time * 16)) * 4;
-      ctx.fillStyle = '#d96b6b';
+      ctx.fillStyle = '#ef8585';
       ctx.beginPath();
       ctx.ellipse(0, 11, 4.5, open, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#6c4d3b';
+      ctx.strokeStyle = '#6c4f3d';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(-3.5, 9, 3.2, 0, Math.PI);
@@ -881,7 +884,7 @@ export function mountRadioTheater({
       ctx.stroke();
     }
 
-    // 伸向右侧收音机的小爪子（晃来晃去够不准）
+    // 伸向右侧收音机的粉肉垫小爪子
     if (state.catMode !== 'asleep') {
       const pawWave =
         state.catMode === 'adventure' ? Math.sin(time * 14) * 6 : Math.sin(time * 4.2) * 7;
@@ -892,9 +895,9 @@ export function mountRadioTheater({
       ctx.beginPath();
       ctx.roundRect(-4, -8, 36, 15, 8);
       ctx.fill();
-      ctx.fillStyle = '#d28f78';
+      ctx.fillStyle = '#f6b8b0';
       ctx.beginPath();
-      ctx.arc(26, 0, 3.5, 0, Math.PI * 2);
+      ctx.arc(26, 0, 3.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

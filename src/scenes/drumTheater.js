@@ -23,7 +23,7 @@ export function mountDrumTheater({
   container.innerHTML = `
     <div class="theater-stage" id="drum-stage">
       <canvas class="theater-canvas" id="drum-canvas"></canvas>
-      <div class="theater-title-ribbon">✦ 圣诞小鼓手的 4 拍奇迹 ✦</div>
+      <div class="theater-title-ribbon">✦ 圣诞小鼓手 · 小企鹅的 4 拍奇迹 ✦</div>
 
       <div class="drum-controls hidden" id="drum-controls">
         <div class="beat-dots" id="drum-beat-dots">
@@ -42,7 +42,7 @@ export function mountDrumTheater({
       </div>
 
       <div class="theater-finish-bar hidden" id="drum-finish-bar">
-        <div class="finish-reward">✨ 已解锁收藏挂件：🥁 小鼓槌挂件</div>
+        <div class="finish-reward">✨ 已收到小企鹅送的祝福 · 已存到圣诞树上啦</div>
         <div class="finish-actions">
           <button class="btn-clay btn-clay-cream" id="drum-btn-replay" type="button">再敲一遍</button>
           ${
@@ -244,14 +244,14 @@ export function mountDrumTheater({
     }
 
     if (phase === 'wait2') {
-      // 第 2 拍：用力过猛敲到脚下热美式咖啡杯
+      // 第 2 拍：用力过猛敲到木桩桌面上的热美式咖啡杯
       hidePad();
       updateDots(2);
       anim.mood = 'oof';
       anim.penguinTilt = 0.22;
       anim.coffeeShake = 1;
       audio.playCoffeeClink();
-      spawnSparkles(cx + 92, cy + 88, 12, '#ffd166');
+      spawnSparkles(cx + 68, cy - 10, 12, '#ffd166');
 
       await sleep(540);
       if (destroyed) return;
@@ -367,14 +367,14 @@ export function mountDrumTheater({
       }
     }
 
-    // 热美式咖啡热气持续缓缓飘升
+    // 木桩桌面上热美式咖啡热气缓缓飘升
     if (Math.random() < dt * 5.5) {
       coffeeSteam.push({
-        x: width * 0.5 + 92 + (Math.random() - 0.5) * 6,
-        y: height * 0.56 + 70,
+        x: width * 0.5 + 68 + (Math.random() - 0.5) * 6,
+        y: height * 0.56 - 26,
         vx: (Math.random() - 0.5) * 7,
         vy: -18 - Math.random() * 12,
-        r: 3 + Math.random() * 2.5,
+        r: 2.8 + Math.random() * 2.2,
         life: 1.3,
         maxLife: 1.3,
       });
@@ -528,8 +528,8 @@ export function mountDrumTheater({
     drawTreeStump(cx, cy);
     drawPenguin(cx, cy - 52);
     drawMiniDrumKit(cx, cy - 12);
+    drawCoffeeCup(cx + 68, cy - 10);
     drawFairyLights(cx, cy + 32);
-    drawCoffeeCup(cx + 92, cy + 84);
     drawSteam();
     drawFloatingNotes();
     drawSparkles();
