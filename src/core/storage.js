@@ -41,9 +41,9 @@ export const THEATER_META = {
   window: {
     id: 'window',
     number: 5,
-    name: '窗边小鹿来信',
-    shortName: '窗边来信',
-    icon: '🦌',
+    name: '冬日来信',
+    shortName: '冬日来信',
+    icon: '💌',
     ornamentId: 'wax_card',
     ornamentName: '冬夜正式贺卡',
     stageLabel: '已上线',

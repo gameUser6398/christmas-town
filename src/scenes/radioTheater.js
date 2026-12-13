@@ -24,7 +24,8 @@ const STATIONS = {
         startSec: 0,
         maxPlayMs: 4800,
         synth: (eng) => eng.playSynthLove119(),
-        line: '好听～～♪ ……（突然清醒）119 警报响了，睡觉计划告急，我要睡觉！！',
+        praisePool: ['豪庭～～♪', '豪庭！♪', '好听～～♪'],
+        wakeLine: '……（突然清醒）119 警报响了，睡觉计划告急，我要睡觉！！',
       },
       {
         id: 'tokyo_miao',
@@ -33,7 +34,8 @@ const STATIONS = {
         startSec: 0,
         maxPlayMs: 4800,
         synth: (eng) => eng.playSynthGetAGuitar(),
-        line: '好听～～♪ ……（突然清醒）这节拍太洗脑了，睡觉计划告急，我要睡觉！！',
+        praisePool: ['豪庭～～♪', '豪庭！♪', '好听～～♪'],
+        wakeLine: '……（突然清醒）这节拍太洗脑了，睡觉计划告急，我要睡觉！！',
       },
     ],
   },
@@ -121,9 +123,9 @@ export function mountRadioTheater({
           <div class="radio-needle" id="radio-needle"></div>
         </div>
 
-        <p class="radio-tip" id="radio-tip">左右滑动指针帮小猫调到 12.25 MHz（路过别的台也很好玩哦）</p>
+        <p class="radio-tip" id="radio-tip">左右滑动指针帮小猫调到 12.25 MHz<br />（路过别的台也很好玩哦）</p>
         <button class="btn-clay btn-clay-gold radio-knock-btn hidden" id="btn-knock-radio" type="button">
-          ❄️ 拍拍收音机顶抖落积雪（0 / 2）
+          📻 拍拍收音机顶修好信号（0 / 2）
         </button>
       </div>
 
@@ -179,7 +181,7 @@ export function mountRadioTheater({
 
   const state = {
     catMode: 'sleepy', // sleepy | groove | shocked | adventure | miau | needKnock | asleep
-    snowOnRadio: true,
+    signalBad: true,
     radioShake: 0,
     ledColor: 'red',
     roomDim: 0,
@@ -193,7 +195,7 @@ export function mountRadioTheater({
     vy: 0.13 + Math.random() * 0.16,
   }));
 
-  const fallingSnowPuffs = [];
+  const signalSparks = [];
   const zzzList = [];
   const notes = [];
 
@@ -244,6 +246,7 @@ export function mountRadioTheater({
     if (stationKey === 'pop') {
       audio.setRadioStaticLevel(0.006);
       const track = pickRandomNoRepeat('pop', STATIONS.pop.tracks);
+      const praise = track.praisePool[Math.floor(Math.random() * track.praisePool.length)];
       state.ledColor = 'warm';
       state.catMode = 'groove';
       signalTextEl.textContent = `9.80 · ♪ ${track.label}`;
@@ -254,10 +257,13 @@ export function mountRadioTheater({
         maxPlayMs: track.maxPlayMs,
       });
 
+      dialogue.toast(praise, { speaker: '困困小猫', voice: 'cat', holdMs: 1100 });
+
+      // 先沉醉约 1 秒，再突然清醒形成反差感
       stationTimer = setTimeout(() => {
         if (destroyed || activeStation !== 'pop') return;
         state.catMode = 'shocked';
-        dialogue.toast(track.line, { speaker: '困困小猫', voice: 'cat', holdMs: 3200 });
+        dialogue.toast(track.wakeLine, { speaker: '困困小猫', voice: 'cat', holdMs: 3200 });
 
         stationTimer = setTimeout(() => {
           if (destroyed || activeStation !== 'pop' || isDragging) return;
@@ -270,7 +276,7 @@ export function mountRadioTheater({
           state.ledColor = 'red';
           signalTextEl.textContent = '小猫自己拨走了…';
           updateDialUI();
-        }, 2800);
+        }, 2900);
       }, 1150);
       return;
     }
@@ -298,7 +304,7 @@ export function mountRadioTheater({
       signalTextEl.textContent = '12.25 · 圣诞夜频道';
       updateDialUI();
 
-      if (state.snowOnRadio) {
+      if (state.signalBad) {
         audio.playSilentNightMusicBox({
           glitchAtSec: 2.0,
           onGlitch: () => {
@@ -307,14 +313,14 @@ export function mountRadioTheater({
             state.ledColor = 'red';
             state.radioShake = 0.85;
             audio.setRadioStaticLevel(0.055);
-            signalTextEl.textContent = '信号被积雪盖住了！';
-            tipEl.textContent = '点拍画面里的收音机或下方按钮，连拍 2 下抖落积雪';
+            signalTextEl.textContent = '信号接触不良！';
+            tipEl.textContent = '点拍画面里的收音机或下方按钮，连拍 2 下修好信号';
             knockCount = 0;
-            knockBtnEl.textContent = '❄️ 拍拍收音机顶抖落积雪（0 / 2）';
+            knockBtnEl.textContent = '📻 拍拍收音机顶修好信号（0 / 2）';
             knockBtnEl.classList.remove('hidden');
             updateDialUI();
 
-            dialogue.toast('信号被雪盖住了！帮我拍拍收音机顶！（连点 2 下收音机）', {
+            dialogue.toast('信号不太好啦！帮我拍拍收音机顶！（连点 2 下收音机）', {
               speaker: '困困小猫',
               voice: 'cat',
               holdMs: 3600,
@@ -333,17 +339,17 @@ export function mountRadioTheater({
     audio.playRadioKnock();
 
     for (let i = 0; i < 12; i++) {
-      fallingSnowPuffs.push({
-        x: radioRect.x + radioRect.w * (0.15 + Math.random() * 0.7),
-        y: radioRect.y - 4,
-        vx: (Math.random() - 0.5) * 92,
-        vy: -42 - Math.random() * 52,
-        r: 3 + Math.random() * 4,
-        life: 0.9,
+      signalSparks.push({
+        x: radioRect.x + 16 + (Math.random() - 0.5) * 26,
+        y: radioRect.y - 26 + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 95,
+        vy: -48 - Math.random() * 48,
+        r: 2.4 + Math.random() * 2.6,
+        life: 0.75,
       });
     }
 
-    knockBtnEl.textContent = `❄️ 拍拍收音机顶抖落积雪（${knockCount} / 2）`;
+    knockBtnEl.textContent = `📻 拍拍收音机顶修好信号（${knockCount} / 2）`;
 
     if (knockCount >= 2) {
       enterPeacefulSleep();
@@ -352,7 +358,7 @@ export function mountRadioTheater({
 
   async function enterPeacefulSleep() {
     state.locked = true;
-    state.snowOnRadio = false;
+    state.signalBad = false;
     state.catMode = 'asleep';
     state.ledColor = 'green';
     knockBtnEl.classList.add('hidden');
@@ -436,7 +442,7 @@ export function mountRadioTheater({
     activeStation = null;
     knockCount = 0;
     state.catMode = 'sleepy';
-    state.snowOnRadio = true;
+    state.signalBad = true;
     state.radioShake = 0;
     state.ledColor = 'red';
     state.roomDim = 0;
@@ -446,7 +452,7 @@ export function mountRadioTheater({
     knockBtnEl.classList.add('hidden');
     panelEl.classList.remove('hidden');
     signalTextEl.textContent = '滋滋调频中…';
-    tipEl.textContent = '左右滑动指针帮小猫调到 12.25 MHz（路过别的台也很好玩哦）';
+    tipEl.innerHTML = '左右滑动指针帮小猫调到 12.25 MHz<br />（路过别的台也很好玩哦）';
     updateDialUI();
 
     dialogue.toast('呜咪…手太短够不准旋钮，帮我调到 12.25 MHz 听平安夜吧…', {
@@ -470,13 +476,13 @@ export function mountRadioTheater({
       }
     }
 
-    for (let i = fallingSnowPuffs.length - 1; i >= 0; i--) {
-      const p = fallingSnowPuffs[i];
+    for (let i = signalSparks.length - 1; i >= 0; i--) {
+      const p = signalSparks[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += 180 * dt;
+      p.vy += 150 * dt;
       p.life -= dt;
-      if (p.life <= 0) fallingSnowPuffs.splice(i, 1);
+      if (p.life <= 0) signalSparks.splice(i, 1);
     }
 
     if (state.catMode === 'asleep' && Math.random() < dt * 1.5) {
@@ -675,9 +681,9 @@ export function mountRadioTheater({
     // 5. 右侧带抽屉木床头柜 + 复古指针收音机（天线顶积雪）
     drawNightstandAndRadio(floorY);
 
-    // 6. 抖落雪花、音符与睡梦 z Z z
-    for (const p of fallingSnowPuffs) {
-      ctx.fillStyle = `rgba(248, 245, 240, ${Math.max(0, p.life).toFixed(2)})`;
+    // 6. 拍击收音机后的暖金信号星花、音符与睡梦 z Z z
+    for (const p of signalSparks) {
+      ctx.fillStyle = `rgba(255, 224, 132, ${Math.max(0, p.life).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
@@ -749,18 +755,18 @@ export function mountRadioTheater({
     ctx.roundRect(bedX + 6, bedTopY, bedW - 12, 46, 22);
     ctx.fill();
 
-    // 焦糖小猫（坐在被窝里）
+    // 软萌樱花粉小猫（坐在被窝里）
     ctx.save();
     ctx.translate(catCx, bedTopY - 22 + (state.catMode === 'asleep' ? 9 : 0) + breath * 0.6);
     ctx.rotate(sway);
 
-    // 软萌奶油白桃小猫毛色（温柔奶呼呼，去掉生硬深色虎斑）
+    // 纯净软萌粉红色毛色（无斑点、无杂色）
     const furGrad = ctx.createLinearGradient(-32, -32, 28, 30);
-    furGrad.addColorStop(0, '#fffaf2');
-    furGrad.addColorStop(0.65, '#f8ead7');
-    furGrad.addColorStop(1, '#ecd4b8');
+    furGrad.addColorStop(0, '#ffe6ee');
+    furGrad.addColorStop(0.55, '#fcc7d7');
+    furGrad.addColorStop(1, '#f4a8bf');
 
-    // 圆润小猫耳 + 粉桃耳窝
+    // 圆润小猫耳 + 软粉耳窝
     const earTwitch = state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
     ctx.fillStyle = furGrad;
     ctx.beginPath();
@@ -776,7 +782,7 @@ export function mountRadioTheater({
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#f6b8b0';
+    ctx.fillStyle = '#ff9bb7';
     ctx.beginPath();
     ctx.moveTo(-27, -18);
     ctx.lineTo(-29, -34 + earTwitch);
@@ -790,27 +796,22 @@ export function mountRadioTheater({
     ctx.closePath();
     ctx.fill();
 
-    // 圆润奶猫头 + 柔和奶杏色耳侧小斑点
+    // 圆润纯净粉猫头
     ctx.fillStyle = furGrad;
     ctx.beginPath();
     ctx.ellipse(0, -4, 40, 32, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(235, 198, 158, 0.42)';
-    ctx.beginPath();
-    ctx.ellipse(-18, -24, 11, 7, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 粉扑扑软萌腮红
-    ctx.fillStyle = 'rgba(244, 152, 152, 0.42)';
+    // 粉扑扑腮红
+    ctx.fillStyle = 'rgba(255, 134, 168, 0.45)';
     ctx.beginPath();
     ctx.ellipse(-24, 4, 7.5, 4.2, 0, 0, Math.PI * 2);
     ctx.ellipse(24, 4, 7.5, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // 眼睛（温润深可可色 + 星星高光）
-    ctx.strokeStyle = '#533e30';
-    ctx.fillStyle = '#463327';
+    ctx.strokeStyle = '#5a3b45';
+    ctx.fillStyle = '#4a3038';
     ctx.lineWidth = 2.6;
     if (state.catMode === 'asleep' || state.catMode === 'groove') {
       ctx.beginPath();
@@ -845,18 +846,18 @@ export function mountRadioTheater({
       ctx.arc(-15.5, -6.5, 1.7, 0, Math.PI * 2);
       ctx.arc(12.5, -6.5, 1.7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f8ead7';
+      ctx.fillStyle = '#fcc7d7';
       ctx.fillRect(-20, -11.5, 12, 4.2);
       ctx.fillRect(8, -11.5, 12, 4.2);
     }
 
-    // 粉嫩小鼻头、柔和胡须与猫猫嘴
-    ctx.fillStyle = '#ee9595';
+    // 粉嫩小鼻头、柔和胡须与干净 ω 猫猫嘴
+    ctx.fillStyle = '#e86f92';
     ctx.beginPath();
-    ctx.arc(0, 3, 3.2, 0, Math.PI * 2);
+    ctx.arc(0, 3, 3.1, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(168, 134, 108, 0.72)';
+    ctx.strokeStyle = 'rgba(186, 126, 146, 0.75)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(-34, 1);
@@ -871,12 +872,12 @@ export function mountRadioTheater({
 
     if (state.catMode === 'miau') {
       const open = 3.5 + Math.abs(Math.sin(time * 16)) * 4;
-      ctx.fillStyle = '#ef8585';
+      ctx.fillStyle = '#ef7e9d';
       ctx.beginPath();
       ctx.ellipse(0, 11, 4.5, open, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#6c4f3d';
+      ctx.strokeStyle = '#6c4250';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(-3.5, 9, 3.2, 0, Math.PI);
@@ -884,7 +885,7 @@ export function mountRadioTheater({
       ctx.stroke();
     }
 
-    // 伸向右侧收音机的粉肉垫小爪子
+    // 伸向右侧收音机的粉嫩小爪子
     if (state.catMode !== 'asleep') {
       const pawWave =
         state.catMode === 'adventure' ? Math.sin(time * 14) * 6 : Math.sin(time * 4.2) * 7;
@@ -895,7 +896,7 @@ export function mountRadioTheater({
       ctx.beginPath();
       ctx.roundRect(-4, -8, 36, 15, 8);
       ctx.fill();
-      ctx.fillStyle = '#f6b8b0';
+      ctx.fillStyle = '#ff9bb7';
       ctx.beginPath();
       ctx.arc(26, 0, 3.6, 0, Math.PI * 2);
       ctx.fill();
@@ -1003,14 +1004,19 @@ export function mountRadioTheater({
     ctx.fill();
     ctx.stroke();
 
-    // 机顶蓬松积雪（连拍 2 下后抖落）
-    if (state.snowOnRadio) {
-      ctx.fillStyle = '#f4f2e6';
+    // 信号接触不良时天线顶闪烁电流波纹（室内合理，无积雪）
+    if (state.catMode === 'needKnock') {
+      const tipX = rx + 14;
+      const tipY = ry - 44;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 12);
+      ctx.strokeStyle = `rgba(255, 214, 102, ${(0.45 + 0.45 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(rx + rw * 0.25, ry - 1, 22, 7, 0, Math.PI, 0);
-      ctx.ellipse(rx + rw * 0.55, ry - 2, 26, 9, 0, Math.PI, 0);
-      ctx.ellipse(rx + rw * 0.8, ry - 1, 18, 6.5, 0, Math.PI, 0);
-      ctx.fill();
+      ctx.arc(tipX, tipY, 9 + pulse * 6, -Math.PI * 0.85, -Math.PI * 0.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 15 + pulse * 6, -Math.PI * 0.8, -Math.PI * 0.2);
+      ctx.stroke();
     }
 
     // 复古暖金背光刻度窗 + 指针

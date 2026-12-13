@@ -51,7 +51,7 @@ const SOUVENIR_HOOKS = [
     ornamentId: 'wax_card',
     emoji: '💌',
     title: '冬夜寄来的正式贺卡',
-    source: '来自 窗边小鹿来信',
+    source: '来自 冬日来信',
     isFormalCard: true,
     relX: -0.18,
     relY: 0.72,
@@ -73,7 +73,7 @@ export function mountTreeTheater({
   container.innerHTML = `
     <div class="theater-stage" id="tree-stage">
       <canvas class="theater-canvas" id="tree-canvas"></canvas>
-      <div class="theater-title-ribbon">✦ 圣诞树与小企鹅 · 心意收藏树 ✦</div>
+      <div class="theater-title-ribbon">✦ 圣诞树与小白熊 · 心意收藏树 ✦</div>
 
       <div class="tree-status-pill" id="tree-status-pill">
         先选筐里的小装饰，再点或拖到树枝上（还差 <strong>5</strong> 件）
@@ -210,8 +210,8 @@ export function mountTreeTheater({
     if (placements.length === 5 && !treeLit && !fifthPromptShown) {
       fifthPromptShown = true;
       dialogue.toast('挂好啦，按住树顶的小星星，给它一点亮光。', {
-        speaker: '小企鹅',
-        voice: 'penguin',
+        speaker: '小白熊',
+        voice: 'shiba',
         holdMs: 3200,
       });
     }
@@ -351,7 +351,7 @@ export function mountTreeTheater({
         '挂得很有自己的风格嘛！（歪歪扭扭也超可爱）',
         '圣诞快乐！今年的小快乐和好心情，都先帮你挂在树上存起来啦～',
       ],
-      { speaker: '小企鹅', voice: 'penguin', speed: 40 }
+      { speaker: '小白熊', voice: 'shiba', speed: 40 }
     );
     if (destroyed) return;
     finishBarEl.classList.remove('hidden');
@@ -693,8 +693,8 @@ export function mountTreeTheater({
     }
     drawStar(cx, starY, treeLit ? 19 : 15, treeLit ? '#ffe88a' : '#dfb966', '#ffffff');
 
-    // 6. 右侧帮忙递挂件的小企鹅
-    drawHelperPenguin(Math.min(width - 42, cx + halfBaseW + 18), floorY + 2);
+    // 6. 右侧帮忙递挂件的可爱小白熊（自嘲熊/北极熊风）
+    drawHelperBear(Math.min(width - 44, cx + halfBaseW + 18), floorY + 2);
 
     // 7. 玩家亲手挂上的手绘微缩挂件
     for (const p of placements) {
@@ -758,56 +758,112 @@ export function mountTreeTheater({
     ctx.restore();
   }
 
-  function drawHelperPenguin(x, y) {
+  function drawHelperBear(x, y) {
+    const bob = Math.sin(time * 2.6) * 1.4;
+    const wave = Math.sin(time * 4.2) * 3.5;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(42, 32, 24, 0.28)';
+    ctx.translate(x, y + bob);
+
+    // 柔和落地投影
+    ctx.fillStyle = 'rgba(42, 32, 24, 0.24)';
     ctx.beginPath();
-    ctx.ellipse(0, 16, 20, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 17 - bob, 20, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#33464f';
+    // 软乎乎白胖身体（自嘲熊/北极熊圆润比例）
+    ctx.fillStyle = '#fffdf9';
+    ctx.strokeStyle = '#d4cabd';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(0, -4, 18, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 3, 18.5, 16, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f2ecda';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = '#c85e50';
+    // 两个小短脚
     ctx.beginPath();
-    ctx.arc(0, -18, 12.5, Math.PI, 0);
+    ctx.ellipse(-7.5, 15.5, 5.5, 3.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(7.5, 15.5, 5.5, 3.6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f5ebd6';
-    ctx.beginPath();
-    ctx.roundRect(-13, -20, 26, 5, 3);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(4, -32, 4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = '#1f2830';
-    ctx.beginPath();
-    ctx.arc(-5, -10, 1.8, 0, Math.PI * 2);
-    ctx.arc(5, -10, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#dfa952';
-    ctx.beginPath();
-    ctx.moveTo(-3.2, -6);
-    ctx.lineTo(3.2, -6);
-    ctx.lineTo(0, -2);
-    ctx.closePath();
-    ctx.fill();
-
-    // 挥手递挂件的小翅膀
-    ctx.strokeStyle = '#33464f';
-    ctx.lineWidth = 7;
+    // 挥手递装饰的小白爪
+    ctx.strokeStyle = '#fffdf9';
+    ctx.lineWidth = 8.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-14, 0);
-    ctx.lineTo(-24, -10 + Math.sin(time * 3.5) * 3);
+    ctx.lineTo(-23, -8 + wave);
     ctx.stroke();
+    ctx.strokeStyle = '#d4cabd';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(-23, -8 + wave, 4.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 另一只自然垂着的小胖爪
+    ctx.fillStyle = '#fffdf9';
+    ctx.beginPath();
+    ctx.ellipse(16, 3, 4.8, 6.5, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 温暖红色圣诞小围巾
+    ctx.fillStyle = '#d9534f';
+    ctx.beginPath();
+    ctx.roundRect(-13.5, -7, 27, 6.5, 3.5);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(4, -3, 6, 11, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(4, 4.5, 6, 2);
+
+    // 圆滚滚小熊耳朵
+    ctx.fillStyle = '#fffdf9';
+    ctx.strokeStyle = '#d4cabd';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-11.5, -28, 5.5, 0, Math.PI * 2);
+    ctx.arc(11.5, -28, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8cdd6';
+    ctx.beginPath();
+    ctx.arc(-11.5, -28, 2.5, 0, Math.PI * 2);
+    ctx.arc(11.5, -28, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 圆润大白熊脑袋
+    ctx.fillStyle = '#fffdf9';
+    ctx.beginPath();
+    ctx.ellipse(0, -17, 17, 14.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 软萌粉色椭圆腮红
+    ctx.fillStyle = 'rgba(246, 166, 184, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(-9.5, -13.5, 3.6, 2.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(9.5, -13.5, 3.6, 2.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 豆豆眼 + 小黑鼻 + 治愈 ω 嘴
+    ctx.fillStyle = '#2d241f';
+    ctx.beginPath();
+    ctx.arc(-5.6, -17.5, 1.8, 0, Math.PI * 2);
+    ctx.arc(5.6, -17.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, -14.5, 2.1, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#3c3028';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-2, -12, 2, 0.1 * Math.PI, 0.95 * Math.PI);
+    ctx.arc(2, -12, 2, 0.05 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
     ctx.restore();
   }
 

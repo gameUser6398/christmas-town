@@ -10,7 +10,8 @@ import { audio } from './audio.js';
 const SPEAKER_COLORS = {
   柴犬机长: { bg: '#d94f4f', shadow: '#b33838' },
   小企鹅: { bg: '#2e5a44', shadow: '#1e3e2f' },
-  困困小猫: { bg: '#c97b3d', shadow: '#965726' },
+  小白熊: { bg: '#5a7d9a', shadow: '#3c5870' },
+  困困小猫: { bg: '#df7d97', shadow: '#b55670' },
   圣诞小镇: { bg: '#4b6896', shadow: '#32486b' },
 };
 

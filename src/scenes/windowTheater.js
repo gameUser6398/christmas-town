@@ -19,7 +19,7 @@ export function mountWindowTheater({
 
   container.innerHTML = `
     <div class="theater-stage window-theater" id="window-stage">
-      <div class="theater-title-ribbon">✦ 窗边小鹿 · 冬夜的起雾圣诞窗 ✦</div>
+      <div class="theater-title-ribbon">✦ 冬日来信 · 起雾的圣诞窗 ✦</div>
 
       <!-- 窗外风景层：动态画布兜底 + 本地视频层 -->
       <canvas class="theater-canvas" id="window-bg-canvas"></canvas>
@@ -243,7 +243,7 @@ export function mountWindowTheater({
   function completeFrostWipe() {
     stage = 'view';
     isWiping = false;
-    deerProgress = 0.05;
+    deerProgress = 0.18;
     letterOnSill = false;
     letterGlowT = 0;
     frostCanvas.classList.add('dissolved');
@@ -253,14 +253,14 @@ export function mountWindowTheater({
     // 尝试播放本地窗外视频，若无视频文件则优雅保持小鹿雪夜动态画布兜底
     tryPlayWindowVideo();
 
-    // 窗外小鹿缓缓走到窗前并轻轻放下一封信（约 3.4 秒后自然浮现窗台信封与拆信按钮）
+    // 窗外小鹿缓缓走到窗前并轻轻放下一封信（约 3 秒后清晰落到窗台上，可点信封或按钮拆开）
     envelopeAutoTimer = setTimeout(() => {
       if (!destroyed && stage === 'view') {
         letterOnSill = true;
         audio.playSleighBells();
         sillCtaEl.classList.remove('hidden');
       }
-    }, 3400);
+    }, 3000);
   }
 
   function tryPlayWindowVideo() {
@@ -622,27 +622,31 @@ export function mountWindowTheater({
       decorCtx.fill();
     }
 
-    // 2. 底部暖木窗台 + 冒热气的热可可杯 + 冬青红果
-    const sillH = 34;
+    // 2. 抬高暖木窗台（位于底部按钮上方，完整露出热可可杯、冬青与火漆信封）
+    const sillH = 98;
     const sillY = height - sillH;
     const sillGrad = decorCtx.createLinearGradient(0, sillY, 0, height);
-    sillGrad.addColorStop(0, '#8d5e3c');
-    sillGrad.addColorStop(0.28, '#6e4529');
-    sillGrad.addColorStop(1, '#4d2f1b');
+    sillGrad.addColorStop(0, '#966541');
+    sillGrad.addColorStop(0.16, '#754b2d');
+    sillGrad.addColorStop(0.24, '#5a3820');
+    sillGrad.addColorStop(1, '#3f2615');
     decorCtx.fillStyle = sillGrad;
     decorCtx.fillRect(0, sillY, width, sillH);
 
-    decorCtx.fillStyle = 'rgba(255, 228, 172, 0.25)';
-    decorCtx.fillRect(10, sillY, width - 20, 2.5);
+    // 窗台木沿立体高光
+    decorCtx.fillStyle = 'rgba(255, 232, 182, 0.34)';
+    decorCtx.fillRect(10, sillY, width - 20, 3);
+    decorCtx.fillStyle = 'rgba(26, 15, 8, 0.35)';
+    decorCtx.fillRect(0, sillY + 18, width, 3);
 
-    // 右下角热可可马克杯（避开底部中间提示胶囊）
-    const mugX = width - 46;
+    // 右侧热可可马克杯（稳坐窗台上方）
+    const mugX = width - 48;
     const mugY = sillY - 12;
     decorCtx.save();
     decorCtx.translate(mugX, mugY);
 
     // 袅袅白烟
-    decorCtx.strokeStyle = 'rgba(255, 250, 240, 0.45)';
+    decorCtx.strokeStyle = 'rgba(255, 250, 240, 0.5)';
     decorCtx.lineWidth = 1.8;
     decorCtx.lineCap = 'round';
     for (let s = 0; s < 2; s++) {
@@ -679,9 +683,9 @@ export function mountWindowTheater({
     decorCtx.fill();
     decorCtx.restore();
 
-    // 左下角冬青叶与三颗小红果
-    const hollyX = 40;
-    const hollyY = sillY + 3;
+    // 左侧冬青叶与小红果
+    const hollyX = 44;
+    const hollyY = sillY + 4;
     decorCtx.save();
     decorCtx.translate(hollyX, hollyY);
     decorCtx.fillStyle = '#2d5c43';
@@ -697,38 +701,54 @@ export function mountWindowTheater({
     decorCtx.fill();
     decorCtx.restore();
 
-    // 3. 小鹿在窗台放下的火漆小信封（带柔和暖金闪烁，让拆信自然不突兀）
+    // 3. 小鹿在窗台放下的火漆圣诞信封（清晰摆在窗台正中，完全不被下方按钮遮挡）
     if (letterOnSill && stage === 'view') {
       const lx = width * 0.5;
-      const ly = sillY - 8;
-      const slide = Math.min(1, letterGlowT * 1.4);
-      const ey = ly + (1 - slide) * 18;
+      const ly = sillY - 14;
+      const slide = Math.min(1, letterGlowT * 1.6);
+      const floatY = Math.sin(time * 3.2) * 2.2;
+      const ey = ly + (1 - slide) * 22 + floatY;
       decorCtx.save();
       decorCtx.translate(lx, ey);
+      decorCtx.rotate(-0.04);
+
       const pulse = 0.55 + 0.45 * Math.sin(time * 4);
-      const halo = decorCtx.createRadialGradient(0, 0, 4, 0, 0, 34);
-      halo.addColorStop(0, `rgba(255, 224, 136, ${(0.55 * pulse).toFixed(2)})`);
+      const halo = decorCtx.createRadialGradient(0, 0, 6, 0, 0, 46);
+      halo.addColorStop(0, `rgba(255, 224, 136, ${(0.68 * pulse).toFixed(2)})`);
       halo.addColorStop(1, 'rgba(255, 224, 136, 0)');
       decorCtx.fillStyle = halo;
       decorCtx.beginPath();
-      decorCtx.arc(0, 0, 34, 0, Math.PI * 2);
+      decorCtx.arc(0, 0, 46, 0, Math.PI * 2);
       decorCtx.fill();
 
-      decorCtx.fillStyle = '#faf2e2';
-      decorCtx.strokeStyle = '#d4b483';
-      decorCtx.lineWidth = 1.6;
+      // 投影
+      decorCtx.fillStyle = 'rgba(30, 18, 10, 0.34)';
       decorCtx.beginPath();
-      decorCtx.roundRect(-22, -13, 44, 26, 5);
+      decorCtx.ellipse(0, 17, 29, 5.5, 0, 0, Math.PI * 2);
+      decorCtx.fill();
+
+      // 信封本体
+      decorCtx.fillStyle = '#fdf5e6';
+      decorCtx.strokeStyle = '#d4b27d';
+      decorCtx.lineWidth = 2;
+      decorCtx.beginPath();
+      decorCtx.roundRect(-29, -17, 58, 34, 6);
       decorCtx.fill();
       decorCtx.stroke();
       decorCtx.beginPath();
-      decorCtx.moveTo(-21, -12);
-      decorCtx.lineTo(0, 2);
-      decorCtx.lineTo(21, -12);
+      decorCtx.moveTo(-27, -15);
+      decorCtx.lineTo(0, 3);
+      decorCtx.lineTo(27, -15);
       decorCtx.stroke();
+
+      // 红火漆印章
       decorCtx.fillStyle = '#c83e3e';
       decorCtx.beginPath();
-      decorCtx.arc(0, 1, 4.2, 0, Math.PI * 2);
+      decorCtx.arc(0, 2, 5.6, 0, Math.PI * 2);
+      decorCtx.fill();
+      decorCtx.fillStyle = '#ffe599';
+      decorCtx.beginPath();
+      decorCtx.arc(0, 2, 2.2, 0, Math.PI * 2);
       decorCtx.fill();
       decorCtx.restore();
     }
@@ -840,6 +860,20 @@ export function mountWindowTheater({
   };
   sealTrackEl.addEventListener('pointerup', endSealSwipe);
   sealTrackEl.addEventListener('pointercancel', endSealSwipe);
+
+  // 直接轻点窗台上的火漆信封也可以拆开
+  container.querySelector('#window-stage')?.addEventListener('pointerdown', (e) => {
+    if (!letterOnSill || stage !== 'view') return;
+    const rect = bgCanvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const sillY = height - 98;
+    if (Math.abs(px - width * 0.5) <= 46 && Math.abs(py - (sillY - 14)) <= 36) {
+      audio.unlock();
+      audio.playTap();
+      showEnvelope();
+    }
+  });
 
   btnSummonEnvelope.addEventListener('click', () => {
     audio.unlock();

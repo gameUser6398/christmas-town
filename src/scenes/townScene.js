@@ -41,7 +41,7 @@ const LANDMARKS = [
     nx: 0.73,
     ny: 0.67,
     radius: 46,
-    label: '窗边小鹿来信',
+    label: '冬日来信',
     chimneyOffset: { x: -16, y: -38 },
   },
 ];
@@ -1467,6 +1467,51 @@ export class TownScene {
   }
 
   _drawFlightPath(ctx) {
+    if (this.mode === 'airdropping') return;
+
+    // 飞行中：只保留前方未飞航线，飞机身后的已走轨迹平滑淡化消失
+    if (this.mode === 'flying' && this.flight && this.flight.points.length >= 2) {
+      const pts = this.flight.points;
+      const idx = Math.min(pts.length - 1, Math.floor(this.flight.cursor));
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 身后约 18 段柔和淡出尾迹
+      const fadeSpan = 18;
+      const startIdx = Math.max(0, idx - fadeSpan);
+      for (let i = startIdx; i < idx; i++) {
+        const ratio = (i - startIdx + 1) / Math.max(1, idx - startIdx + 1);
+        ctx.strokeStyle = `rgba(255, 226, 152, ${(ratio * 0.36).toFixed(3)})`;
+        ctx.lineWidth = 2 + ratio * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+        ctx.stroke();
+      }
+
+      // 前方未飞行的虚线航路
+      if (idx < pts.length - 1) {
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.3)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(this.plane.x, this.plane.y);
+        for (let i = idx + 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fff3c4';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -this.time * 36;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      return;
+    }
+
     if (this.rawPath.length < 2) return;
     ctx.save();
     ctx.lineCap = 'round';
