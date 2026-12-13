@@ -1,8 +1,9 @@
 /**
  * 2 号剧场：《小猫的睡前调频 · 12.25 MHz》
- * - 冬夜温暖卧室：雪窗、暖黄床头小夜灯、毛毯里伸爪晃动的小猫、天线顶积雪的复古指针收音机
- * - 9.80 MHz（随机播放 Get A Guitar / Love 119）与 10.90 MHz（随机播放 星游记 / 借来的猫·Miau）差异化反转反应
- * - 12.25 MHz：八音盒响 2 秒卡顿 -> 连点 2 下收音机抖落积雪 -> 《Silent Night》流淌 + 柔暖夜灯入睡 z Z z
+ * - 精致暖冬卧室布局：蜂蜜胡桃木护墙板、挂满松枝与暖灯的拱形雪窗、暖黄百褶床头灯
+ * - 左侧木床与森林绿格纹毛毯里缩着焦糖虎斑小猫，伸爪晃向右侧带抽屉木床头柜上的复古指针收音机
+ * - 保留顺滑的触屏背光调频滑轨 + 5 首实录高辨识度短片段随机池（防连播重复）+ 动森气泡框
+ * - 12.25 MHz 积雪卡顿 -> 连拍 2 下收音机抖落积雪 -> 《Silent Night》八音盒 + 柔暖夜灯安睡 z Z z
  */
 
 import { audio, MEDIA_ASSETS } from '../core/audio.js';
@@ -154,7 +155,6 @@ export function mountRadioTheater({
   const knockBtnEl = container.querySelector('#btn-knock-radio');
   const finishBarEl = container.querySelector('#radio-finish-bar');
 
-  // 生成刻度线
   scaleMarksEl.innerHTML = Array.from({ length: 25 }, (_, i) => {
     const major = i % 4 === 0 ? ' major' : '';
     return `<span class="scale-tick${major}"></span>`;
@@ -169,26 +169,28 @@ export function mountRadioTheater({
   let lastFrame = performance.now();
 
   let currentFreq = 9.2;
-  let activeStation = null; // null | 'pop' | 'hype' | 'target'
+  let activeStation = null;
   let isDragging = false;
   let stationTimer = null;
   let knockCount = 0;
   let radioRect = { x: 0, y: 0, w: 0, h: 0 };
 
+  const lastTrackByStation = { pop: null, hype: null };
+
   const state = {
     catMode: 'sleepy', // sleepy | groove | shocked | adventure | miau | needKnock | asleep
     snowOnRadio: true,
     radioShake: 0,
-    ledColor: 'red', // red | warm | green
-    roomDim: 0, // 0 -> 1 柔暖夜灯入睡模式
+    ledColor: 'red',
+    roomDim: 0,
     locked: false,
   };
 
-  const windowSnow = Array.from({ length: 24 }, () => ({
+  const windowSnow = Array.from({ length: 26 }, () => ({
     x: Math.random(),
     y: Math.random(),
-    r: 1.2 + Math.random() * 1.8,
-    vy: 0.14 + Math.random() * 0.18,
+    r: 1.1 + Math.random() * 1.7,
+    vy: 0.13 + Math.random() * 0.16,
   }));
 
   const fallingSnowPuffs = [];
@@ -222,8 +224,6 @@ export function mountRadioTheater({
     else if (state.ledColor === 'green') ledEl.classList.add('green');
   }
 
-  const lastTrackByStation = { pop: null, hype: null };
-
   function pickRandomNoRepeat(stationKey, arr) {
     if (arr.length <= 1) return arr[0];
     const prev = lastTrackByStation[stationKey];
@@ -241,7 +241,6 @@ export function mountRadioTheater({
     activeStation = stationKey;
 
     if (stationKey === 'pop') {
-      // 9.80 MHz：随机播放实录短片段（不连续重复），两段式反转动画
       audio.setRadioStaticLevel(0.006);
       const track = pickRandomNoRepeat('pop', STATIONS.pop.tracks);
       state.ledColor = 'warm';
@@ -254,7 +253,6 @@ export function mountRadioTheater({
         maxPlayMs: track.maxPlayMs,
       });
 
-      // 1.15 秒后从陶醉突然清醒，小猫自己把旋钮拨走！
       stationTimer = setTimeout(() => {
         if (destroyed || activeStation !== 'pop') return;
         state.catMode = 'shocked';
@@ -277,7 +275,6 @@ export function mountRadioTheater({
     }
 
     if (stationKey === 'hype') {
-      // 10.90 MHz：随机播放 星游记·再飞行 / 借来的猫 / Montagem Miau 实录短片段
       audio.setRadioStaticLevel(0.006);
       const track = pickRandomNoRepeat('hype', STATIONS.hype.tracks);
       state.ledColor = 'warm';
@@ -294,7 +291,6 @@ export function mountRadioTheater({
     }
 
     if (stationKey === 'target') {
-      // 12.25 MHz：目标平安夜频道，先播 2 秒后积雪卡顿
       audio.setRadioStaticLevel(0.006);
       state.ledColor = 'warm';
       state.catMode = 'groove';
@@ -311,7 +307,7 @@ export function mountRadioTheater({
             state.radioShake = 0.85;
             audio.setRadioStaticLevel(0.055);
             signalTextEl.textContent = '信号被积雪盖住了！';
-            tipEl.textContent = '点击画面里的收音机或下方按钮，连拍 2 下抖落积雪';
+            tipEl.textContent = '点拍画面里的收音机或下方按钮，连拍 2 下抖落积雪';
             knockCount = 0;
             knockBtnEl.textContent = '❄️ 拍拍收音机顶抖落积雪（0 / 2）';
             knockBtnEl.classList.remove('hidden');
@@ -335,14 +331,13 @@ export function mountRadioTheater({
     state.radioShake = 1;
     audio.playRadioKnock();
 
-    // 抖落雪花粒子
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       fallingSnowPuffs.push({
-        x: radioRect.x + radioRect.w * (0.2 + Math.random() * 0.6),
-        y: radioRect.y - 6,
-        vx: (Math.random() - 0.5) * 90,
-        vy: -45 - Math.random() * 50,
-        r: 3.5 + Math.random() * 4,
+        x: radioRect.x + radioRect.w * (0.15 + Math.random() * 0.7),
+        y: radioRect.y - 4,
+        vx: (Math.random() - 0.5) * 92,
+        vy: -42 - Math.random() * 52,
+        r: 3 + Math.random() * 4,
         life: 0.9,
       });
     }
@@ -396,16 +391,11 @@ export function mountRadioTheater({
     const pct = Math.max(0, Math.min(100, rawPct));
     let nextFreq = percentToFreq(pct);
 
-    // 频道温柔微吸附（手机触屏更轻松对准）
     if (shouldSnap) {
-      const candidates = [
-        { key: 'pop', f: STATIONS.pop.freq },
-        { key: 'hype', f: STATIONS.hype.freq },
-        { key: 'target', f: STATIONS.target.freq },
-      ];
-      for (const c of candidates) {
-        if (Math.abs(nextFreq - c.f) <= 0.24) {
-          nextFreq = c.f;
+      const candidates = [STATIONS.pop.freq, STATIONS.hype.freq, STATIONS.target.freq];
+      for (const f of candidates) {
+        if (Math.abs(nextFreq - f) <= 0.24) {
+          nextFreq = f;
           break;
         }
       }
@@ -488,12 +478,11 @@ export function mountRadioTheater({
       if (p.life <= 0) fallingSnowPuffs.splice(i, 1);
     }
 
-    // 入睡时头顶缓缓飘出 z Z z
-    if (state.catMode === 'asleep' && Math.random() < dt * 1.6) {
+    if (state.catMode === 'asleep' && Math.random() < dt * 1.5) {
       const chars = ['z', 'Z', 'z'];
       zzzList.push({
-        x: width * 0.34 + (Math.random() - 0.5) * 18,
-        y: height * 0.45,
+        x: width * 0.38 + (Math.random() - 0.5) * 18,
+        y: height * 0.37,
         vy: -22 - Math.random() * 10,
         char: chars[Math.floor(Math.random() * chars.length)],
         life: 2.2,
@@ -509,11 +498,13 @@ export function mountRadioTheater({
       if (z.life <= 0) zzzList.splice(i, 1);
     }
 
-    // 听歌时飘出音符或小猫爪印
-    if ((state.catMode === 'groove' || state.catMode === 'miau' || state.catMode === 'adventure') && Math.random() < dt * 3.5) {
+    if (
+      (state.catMode === 'groove' || state.catMode === 'miau' || state.catMode === 'adventure') &&
+      Math.random() < dt * 3.5
+    ) {
       const glyph = state.catMode === 'miau' ? '🐾' : state.catMode === 'adventure' ? '✦' : '♪';
       notes.push({
-        x: radioRect.x + radioRect.w * 0.5 + (Math.random() - 0.5) * 34,
+        x: radioRect.x + radioRect.w * 0.5 + (Math.random() - 0.5) * 32,
         y: radioRect.y - 10,
         vy: -34 - Math.random() * 18,
         glyph,
@@ -534,34 +525,77 @@ export function mountRadioTheater({
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 1. 温暖冬夜卧室墙面
-    const wall = ctx.createLinearGradient(0, 0, 0, height);
-    wall.addColorStop(0, '#2a2230');
-    wall.addColorStop(0.55, '#3b2d36');
-    wall.addColorStop(1, '#261d24');
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, width, height);
+    // 按视觉画幅比例锚定卧室地面（留出下方复古调频面板空间，永不遮挡床与收音机）
+    const floorY = height * 0.62;
 
-    // 2. 卧室小雪窗
-    const winW = 114;
-    const winH = 124;
-    const winX = width * 0.14;
-    const winY = height * 0.17;
-    ctx.save();
-    ctx.fillStyle = '#15243e';
+    // 1. 蜂蜜胡桃木暖冬卧室墙面 + 竖向木护墙板纹理
+    const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+    wall.addColorStop(0, '#856241');
+    wall.addColorStop(1, '#5d4334');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, width, floorY);
+
+    ctx.strokeStyle = 'rgba(232, 198, 150, 0.13)';
+    ctx.lineWidth = 2;
+    for (let wx = width * 0.08; wx < width; wx += width * 0.18) {
+      ctx.beginPath();
+      ctx.moveTo(wx, 0);
+      ctx.lineTo(wx, floorY);
+      ctx.stroke();
+    }
+
+    // 温暖原木地板
+    ctx.fillStyle = '#734f39';
+    ctx.fillRect(0, floorY, width, height - floorY);
+    ctx.strokeStyle = 'rgba(58, 37, 25, 0.42)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(winX, winY, winW, winH, 14);
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(width, floorY);
+    ctx.moveTo(0, floorY + 34);
+    ctx.lineTo(width, floorY + 34);
+    ctx.moveTo(0, floorY + 74);
+    ctx.lineTo(width, floorY + 74);
+    ctx.stroke();
+
+    // 2. 左上拱形冬夜雪窗 + 松枝暖灯花环
+    const winW = Math.min(width * 0.38, 152);
+    const winH = Math.min(height * 0.2, 146);
+    const winX = width * 0.08;
+    const winY = height * 0.15;
+
+    ctx.fillStyle = '#5e4332';
+    ctx.beginPath();
+    ctx.roundRect(winX - 7, winY - 7, winW + 14, winH + 14, 38);
+    ctx.fill();
+
+    ctx.save();
+    ctx.fillStyle = '#203849';
+    ctx.beginPath();
+    ctx.roundRect(winX, winY, winW, winH, 32);
     ctx.fill();
     ctx.clip();
-    // 窗外弯月与飘雪
-    ctx.fillStyle = '#fff3c4';
+
+    // 窗外弯月、积雪山丘与飘雪
+    ctx.fillStyle = '#f3e7bd';
     ctx.beginPath();
-    ctx.arc(winX + 82, winY + 28, 12, 0, Math.PI * 2);
+    ctx.arc(winX + winW * 0.72, winY + winH * 0.24, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#15243e';
+    ctx.fillStyle = '#203849';
     ctx.beginPath();
-    ctx.arc(winX + 87, winY + 25, 10, 0, Math.PI * 2);
+    ctx.arc(winX + winW * 0.76, winY + winH * 0.21, 9, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = '#d5e2df';
+    ctx.beginPath();
+    ctx.moveTo(winX, winY + winH * 0.78);
+    ctx.quadraticCurveTo(winX + winW * 0.35, winY + winH * 0.62, winX + winW * 0.62, winY + winH * 0.78);
+    ctx.quadraticCurveTo(winX + winW * 0.82, winY + winH * 0.86, winX + winW, winY + winH * 0.72);
+    ctx.lineTo(winX + winW, winY + winH);
+    ctx.lineTo(winX, winY + winH);
+    ctx.closePath();
+    ctx.fill();
+
     for (const s of windowSnow) {
       ctx.fillStyle = 'rgba(248, 245, 240, 0.78)';
       ctx.beginPath();
@@ -570,56 +604,77 @@ export function mountRadioTheater({
     }
     ctx.restore();
 
-    ctx.strokeStyle = '#7c5335';
-    ctx.lineWidth = 5;
+    // 十字木窗棂
+    ctx.strokeStyle = '#926a48';
+    ctx.lineWidth = 5.5;
     ctx.beginPath();
-    ctx.roundRect(winX, winY, winW, winH, 14);
-    ctx.moveTo(winX + winW / 2, winY);
-    ctx.lineTo(winX + winW / 2, winY + winH);
-    ctx.moveTo(winX, winY + winH / 2);
-    ctx.lineTo(winX + winW, winY + winH / 2);
+    ctx.moveTo(winX + winW * 0.5, winY + 2);
+    ctx.lineTo(winX + winW * 0.5, winY + winH - 2);
+    ctx.moveTo(winX + 2, winY + winH * 0.52);
+    ctx.lineTo(winX + winW - 2, winY + winH * 0.52);
     ctx.stroke();
 
-    // 3. 右上角暖黄小夜灯
-    const lampX = width * 0.78;
+    // 窗顶松枝与暖黄圣诞灯串
+    ctx.strokeStyle = '#385d4a';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(winX - 8, winY + 4);
+    ctx.quadraticCurveTo(winX + winW * 0.5, winY - 12, winX + winW + 8, winY + 4);
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const bx = winX + t * winW;
+      const by = winY + 2 - Math.sin(t * Math.PI) * 8;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. 右上温暖百褶床头灯（柔和暖光笼罩房间）
+    const lampX = width * 0.76;
     const lampY = height * 0.25;
-    const lampAlpha = 0.42 - state.roomDim * 0.12;
-    const lampGlow = ctx.createRadialGradient(lampX, lampY + 12, 8, lampX, lampY + 20, 148);
-    lampGlow.addColorStop(0, `rgba(255, 214, 122, ${lampAlpha.toFixed(2)})`);
-    lampGlow.addColorStop(1, 'rgba(255, 214, 122, 0)');
+    const lampAlpha = 0.46 - state.roomDim * 0.14;
+    const lampGlow = ctx.createRadialGradient(lampX, lampY + 10, 10, lampX, lampY + 16, 155);
+    lampGlow.addColorStop(0, `rgba(255, 218, 134, ${lampAlpha.toFixed(2)})`);
+    lampGlow.addColorStop(1, 'rgba(255, 218, 134, 0)');
     ctx.fillStyle = lampGlow;
     ctx.beginPath();
-    ctx.arc(lampX, lampY + 20, 148, 0, Math.PI * 2);
+    ctx.arc(lampX, lampY + 16, 155, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#8c5e3c';
-    ctx.fillRect(lampX - 4, lampY + 18, 8, 42);
+    ctx.strokeStyle = '#bd945b';
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.ellipse(lampX, lampY + 60, 18, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffe29a';
+    ctx.moveTo(lampX, lampY + 20);
+    ctx.lineTo(lampX, lampY + 78);
+    ctx.moveTo(lampX - 18, lampY + 78);
+    ctx.lineTo(lampX + 18, lampY + 78);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e8be76';
     ctx.beginPath();
-    ctx.moveTo(lampX - 24, lampY + 20);
-    ctx.lineTo(lampX + 24, lampY + 20);
-    ctx.lineTo(lampX + 16, lampY - 12);
-    ctx.lineTo(lampX - 16, lampY - 12);
+    ctx.moveTo(lampX - 20, lampY - 22);
+    ctx.lineTo(lampX + 20, lampY - 22);
+    ctx.lineTo(lampX + 34, lampY + 22);
+    ctx.quadraticCurveTo(lampX, lampY + 31, lampX - 34, lampY + 22);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 240, 198, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(lampX - 12, lampY - 19);
+    ctx.lineTo(lampX - 20, lampY + 20);
+    ctx.stroke();
 
-    // 4. 木质床头柜桌面
-    const tableY = height * 0.56;
-    ctx.fillStyle = '#6c472c';
-    ctx.fillRect(0, tableY, width, height - tableY);
-    ctx.fillStyle = '#8c5e3c';
-    ctx.fillRect(0, tableY, width, 14);
+    // 4. 左侧温暖木床 + 焦糖虎斑小猫 + 森林绿格纹毛毯
+    drawCozyBedAndKitten(floorY);
 
-    // 5. 格纹毛毯里的小猫
-    drawKitten(width * 0.31, tableY + 2);
+    // 5. 右侧带抽屉木床头柜 + 复古指针收音机（天线顶积雪）
+    drawNightstandAndRadio(floorY);
 
-    // 6. 复古指针收音机（右侧桌面，天线顶积雪）
-    drawVintageRadio(width * 0.69, tableY - 2);
-
-    // 7. 飘落积雪、音符、睡梦 z Z z
+    // 6. 抖落雪花、音符与睡梦 z Z z
     for (const p of fallingSnowPuffs) {
       ctx.fillStyle = `rgba(248, 245, 240, ${Math.max(0, p.life).toFixed(2)})`;
       ctx.beginPath();
@@ -641,7 +696,7 @@ export function mountRadioTheater({
     ctx.font = '800 17px "Songti SC", Georgia, serif';
     ctx.textAlign = 'center';
     for (const z of zzzList) {
-      ctx.globalAlpha = Math.max(0, (z.life / z.maxLife) * 0.85);
+      ctx.globalAlpha = Math.max(0, (z.life / z.maxLife) * 0.88);
       ctx.fillStyle = '#fff3c4';
       ctx.fillText(z.char, z.x, z.y);
     }
@@ -649,271 +704,363 @@ export function mountRadioTheater({
 
     // 入睡后的柔和暖暗夜灯滤镜
     if (state.roomDim > 0.01) {
-      ctx.fillStyle = `rgba(18, 16, 30, ${(state.roomDim * 0.34).toFixed(2)})`;
+      ctx.fillStyle = `rgba(20, 22, 42, ${(state.roomDim * 0.36).toFixed(2)})`;
       ctx.fillRect(0, 0, width, height);
     }
 
     ctx.restore();
   }
 
-  function drawKitten(cx, baseY) {
-    const breath = Math.sin(time * (state.catMode === 'asleep' ? 1.8 : 3.2)) * 2.6;
+  function drawCozyBedAndKitten(floorY) {
+    const bedX = width * 0.05;
+    const bedW = width * 0.56;
+    const bedTopY = floorY - 52;
+    const catCx = bedX + bedW * 0.46;
+    const breath = Math.sin(time * (state.catMode === 'asleep' ? 1.8 : 3.2)) * 2.5;
     const sway =
       state.catMode === 'groove'
-        ? Math.sin(time * 9) * 0.08
+        ? Math.sin(time * 9) * 0.07
         : state.catMode === 'miau'
-        ? Math.sin(time * 16) * 0.1
+        ? Math.sin(time * 16) * 0.09
         : 0;
 
     ctx.save();
-    ctx.translate(cx, baseY - 20);
 
-    // 格纹毛毯圆丘
-    ctx.fillStyle = '#b94141';
+    // 床底柔和投影
+    ctx.fillStyle = 'rgba(42, 30, 22, 0.3)';
     ctx.beginPath();
-    ctx.ellipse(0, 14, 72, 34 + breath * 0.4, 0, Math.PI, 0);
-    ctx.lineTo(72, 38);
-    ctx.lineTo(-72, 38);
-    ctx.closePath();
+    ctx.ellipse(bedX + bedW * 0.5, floorY + 34, bedW * 0.52, 18, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 格纹线条
-    ctx.strokeStyle = 'rgba(46, 90, 68, 0.55)';
-    ctx.lineWidth = 4;
-    for (let x = -48; x <= 48; x += 24) {
-      ctx.beginPath();
-      ctx.moveTo(x, -12);
-      ctx.lineTo(x, 36);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(255, 224, 148, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-64, 12);
-    ctx.lineTo(64, 12);
-    ctx.stroke();
+    // 木床腿与圆润木床架
+    ctx.fillStyle = '#a47952';
+    ctx.fillRect(bedX + 14, floorY - 10, 10, 40);
+    ctx.fillRect(bedX + bedW - 24, floorY - 10, 10, 40);
 
-    // 圆滚滚小猫头
+    ctx.fillStyle = '#b4875e';
+    ctx.beginPath();
+    ctx.roundRect(bedX, bedTopY + 12, bedW, 56, 26);
+    ctx.fill();
+
+    // 奶油软床垫
+    ctx.fillStyle = '#ebd3a9';
+    ctx.beginPath();
+    ctx.roundRect(bedX + 6, bedTopY, bedW - 12, 46, 22);
+    ctx.fill();
+
+    // 焦糖小猫（坐在被窝里）
     ctx.save();
-    ctx.translate(0, -24 + (state.catMode === 'asleep' ? 8 : 0) + breath * 0.6);
+    ctx.translate(catCx, bedTopY - 22 + (state.catMode === 'asleep' ? 9 : 0) + breath * 0.6);
     ctx.rotate(sway);
 
-    // 猫耳朵（惊醒/喵喵时竖起抖动）
+    const furGrad = ctx.createLinearGradient(-32, -32, 28, 30);
+    furGrad.addColorStop(0, '#e5bc85');
+    furGrad.addColorStop(1, '#bd8c5a');
+
+    // 猫耳
     const earTwitch = state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
-    ctx.fillStyle = '#f5e6d3';
+    ctx.fillStyle = furGrad;
     ctx.beginPath();
-    ctx.moveTo(-26, -16);
-    ctx.lineTo(-34, -40 + earTwitch);
+    ctx.moveTo(-30, -14);
+    ctx.lineTo(-34, -44 + earTwitch);
     ctx.lineTo(-10, -26);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(26, -16);
-    ctx.lineTo(34, -40 - earTwitch);
+    ctx.moveTo(30, -14);
+    ctx.lineTo(34, -44 - earTwitch);
     ctx.lineTo(10, -26);
     ctx.closePath();
     ctx.fill();
 
-    // 耳内淡粉
-    ctx.fillStyle = '#f2b8b5';
+    ctx.fillStyle = '#d28f78';
     ctx.beginPath();
-    ctx.moveTo(-24, -19);
-    ctx.lineTo(-29, -33 + earTwitch);
+    ctx.moveTo(-27, -18);
+    ctx.lineTo(-30, -35 + earTwitch);
     ctx.lineTo(-14, -24);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(24, -19);
-    ctx.lineTo(29, -33 - earTwitch);
+    ctx.moveTo(27, -18);
+    ctx.lineTo(30, -35 - earTwitch);
     ctx.lineTo(14, -24);
     ctx.closePath();
     ctx.fill();
 
-    // 圆脸
-    ctx.fillStyle = '#f8ede0';
+    // 圆润猫头
+    ctx.fillStyle = furGrad;
     ctx.beginPath();
-    ctx.ellipse(0, -6, 36, 30, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -4, 40, 32, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 额头三道可爱虎斑
-    ctx.fillStyle = '#cfa780';
-    ctx.fillRect(-2, -33, 4, 8);
-    ctx.fillRect(-10, -31, 3.5, 6);
-    ctx.fillRect(6.5, -31, 3.5, 6);
+    // 额头虎斑纹
+    ctx.strokeStyle = '#a37148';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-8, -32);
+    ctx.lineTo(-6, -22);
+    ctx.moveTo(0, -34);
+    ctx.lineTo(0, -22);
+    ctx.moveTo(8, -32);
+    ctx.lineTo(6, -22);
+    ctx.stroke();
 
-    // 眼睛表情切换
-    ctx.strokeStyle = '#4a3525';
-    ctx.fillStyle = '#4a3525';
-    ctx.lineWidth = 2.4;
+    // 眼睛
+    ctx.strokeStyle = '#534133';
+    ctx.fillStyle = '#4c3e32';
+    ctx.lineWidth = 2.6;
     if (state.catMode === 'asleep' || state.catMode === 'groove') {
-      // 弯弯满足闭眼
       ctx.beginPath();
-      ctx.arc(-13, -7, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.arc(-14, -5, 5.5, 0.1 * Math.PI, 0.9 * Math.PI);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(13, -7, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.arc(14, -5, 5.5, 0.1 * Math.PI, 0.9 * Math.PI);
       ctx.stroke();
     } else if (state.catMode === 'shocked') {
-      // 突然清醒瞪大双眼
       ctx.beginPath();
-      ctx.arc(-13, -8, 6.2, 0, Math.PI * 2);
-      ctx.arc(13, -8, 6.2, 0, Math.PI * 2);
+      ctx.ellipse(-14, -6, 6, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, -6, 6, 8, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#fff5dc';
       ctx.beginPath();
-      ctx.arc(-14.5, -9.5, 2.3, 0, Math.PI * 2);
-      ctx.arc(11.5, -9.5, 2.3, 0, Math.PI * 2);
+      ctx.arc(-12, -9, 2.2, 0, Math.PI * 2);
+      ctx.arc(16, -9, 2.2, 0, Math.PI * 2);
       ctx.fill();
     } else if (state.catMode === 'adventure') {
-      // 热血星光眼
       ctx.fillStyle = '#ffd166';
-      ctx.font = '900 14px system-ui';
+      ctx.font = '900 15px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText('★', -13, -3);
-      ctx.fillText('★', 13, -3);
+      ctx.fillText('★', -14, -1);
+      ctx.fillText('★', 14, -1);
     } else {
-      // 困困半睁眼
       ctx.beginPath();
-      ctx.arc(-13, -7, 4.2, 0, Math.PI * 2);
-      ctx.arc(13, -7, 4.2, 0, Math.PI * 2);
+      ctx.arc(-14, -5, 4.4, 0, Math.PI * 2);
+      ctx.arc(14, -5, 4.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f8ede0';
-      ctx.fillRect(-19, -12, 12, 4);
-      ctx.fillRect(7, -12, 12, 4);
+      ctx.fillStyle = '#dfb57e';
+      ctx.fillRect(-20, -11, 12, 4.5);
+      ctx.fillRect(8, -11, 12, 4.5);
     }
 
-    // 小鼻头与嘴巴
-    ctx.fillStyle = '#e5989b';
+    // 小鼻头、胡须与嘴
+    ctx.fillStyle = '#b47461';
     ctx.beginPath();
-    ctx.arc(0, -1, 2.6, 0, Math.PI * 2);
+    ctx.moveTo(-4, 2);
+    ctx.lineTo(4, 2);
+    ctx.lineTo(0, 6);
+    ctx.closePath();
     ctx.fill();
 
+    ctx.strokeStyle = '#a3724b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-34, 1);
+    ctx.lineTo(-46, -2);
+    ctx.moveTo(-34, 7);
+    ctx.lineTo(-46, 9);
+    ctx.moveTo(34, 1);
+    ctx.lineTo(46, -2);
+    ctx.moveTo(34, 7);
+    ctx.lineTo(46, 9);
+    ctx.stroke();
+
     if (state.catMode === 'miau') {
-      const open = 3 + Math.abs(Math.sin(time * 16)) * 4;
+      const open = 3.5 + Math.abs(Math.sin(time * 16)) * 4;
       ctx.fillStyle = '#d96b6b';
       ctx.beginPath();
-      ctx.ellipse(0, 5, 4.5, open, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 11, 4.5, open, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#5c4033';
+      ctx.strokeStyle = '#6c4d3b';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(-3, 3, 3, 0, Math.PI);
-      ctx.arc(3, 3, 3, 0, Math.PI);
+      ctx.arc(-3.5, 9, 3.2, 0, Math.PI);
+      ctx.arc(3.5, 9, 3.2, 0, Math.PI);
       ctx.stroke();
     }
 
-    ctx.restore();
-
-    // 伸出毛毯晃来晃去的小爪子（够不到收音机旋钮 / 热血握拳）
+    // 伸向右侧收音机的小爪子（晃来晃去够不准）
     if (state.catMode !== 'asleep') {
       const pawWave =
-        state.catMode === 'adventure'
-          ? Math.sin(time * 14) * 6
-          : Math.sin(time * 4.2) * 8;
+        state.catMode === 'adventure' ? Math.sin(time * 14) * 6 : Math.sin(time * 4.2) * 7;
       ctx.save();
-      ctx.translate(46, -12 + pawWave * 0.5);
-      ctx.rotate(state.catMode === 'adventure' ? -0.9 : 0.25 + pawWave * 0.03);
-      ctx.fillStyle = '#f8ede0';
+      ctx.translate(34, 14 + pawWave * 0.45);
+      ctx.rotate(state.catMode === 'adventure' ? -0.95 : -0.22 + pawWave * 0.03);
+      ctx.fillStyle = furGrad;
       ctx.beginPath();
-      ctx.roundRect(-6, -8, 28, 15, 8);
+      ctx.roundRect(-4, -8, 36, 15, 8);
       ctx.fill();
-      ctx.fillStyle = '#f2b8b5';
+      ctx.fillStyle = '#d28f78';
       ctx.beginPath();
-      ctx.arc(17, 0, 3.5, 0, Math.PI * 2);
+      ctx.arc(26, 0, 3.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
     ctx.restore();
+
+    // 森林绿 × 奶油金细格纹棉被（盖住小猫身体）
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(bedX + 6, bedTopY + 8);
+    ctx.quadraticCurveTo(bedX + bedW * 0.3, bedTopY - 12 + breath * 0.5, bedX + bedW * 0.56, bedTopY + 4 + breath * 0.5);
+    ctx.quadraticCurveTo(bedX + bedW * 0.82, bedTopY - 4, bedX + bedW - 8, bedTopY + 18);
+    ctx.lineTo(bedX + bedW - 4, bedTopY + 58);
+    ctx.quadraticCurveTo(bedX + bedW * 0.5, bedTopY + 74, bedX + 4, bedTopY + 54);
+    ctx.closePath();
+    ctx.fillStyle = '#5e7469';
+    ctx.fill();
+    ctx.clip();
+
+    ctx.strokeStyle = 'rgba(42, 70, 68, 0.52)';
+    ctx.lineWidth = 8;
+    for (let gx = bedX; gx < bedX + bedW; gx += 28) {
+      ctx.beginPath();
+      ctx.moveTo(gx, bedTopY - 16);
+      ctx.lineTo(gx, bedTopY + 80);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(220, 204, 166, 0.45)';
+    ctx.lineWidth = 2;
+    for (let gy = bedTopY; gy < bedTopY + 74; gy += 22) {
+      ctx.beginPath();
+      ctx.moveTo(bedX, gy);
+      ctx.lineTo(bedX + bedW, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 奶油被边滚边
+    ctx.strokeStyle = '#cfd4b8';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bedX + 8, bedTopY + 9);
+    ctx.quadraticCurveTo(bedX + bedW * 0.3, bedTopY - 10 + breath * 0.5, bedX + bedW * 0.56, bedTopY + 5 + breath * 0.5);
+    ctx.quadraticCurveTo(bedX + bedW * 0.82, bedTopY - 3, bedX + bedW - 10, bedTopY + 18);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
-  function drawVintageRadio(cx, baseY) {
-    const shakeX = Math.sin(time * 48) * state.radioShake * 6;
-    const w = 132;
-    const h = 84;
-    const x = cx - w / 2 + shakeX;
-    const y = baseY - h;
-    radioRect = { x, y, w, h };
+  function drawNightstandAndRadio(floorY) {
+    const standX = width * 0.63;
+    const standW = width * 0.33;
+    const standTopY = floorY - 50;
+
+    // 床头柜木腿与柜体
+    ctx.fillStyle = '#926543';
+    ctx.fillRect(standX + 10, standTopY + 18, 9, 68);
+    ctx.fillRect(standX + standW - 19, standTopY + 18, 9, 68);
+
+    ctx.fillStyle = '#b08054';
+    ctx.beginPath();
+    ctx.roundRect(standX, standTopY, standW, 38, 9);
+    ctx.fill();
+    ctx.fillStyle = '#94653f';
+    ctx.beginPath();
+    ctx.roundRect(standX + 7, standTopY + 10, standW - 14, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = '#e0c07c';
+    ctx.beginPath();
+    ctx.arc(standX + standW * 0.5, standTopY + 21, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 复古指针收音机稳稳放在床头柜上
+    const shakeX = Math.sin(time * 48) * state.radioShake * 5.5;
+    const rw = Math.min(standW * 0.94, 126);
+    const rh = 78;
+    const rx = standX + (standW - rw) * 0.5 + shakeX;
+    const ry = standTopY - rh + 2;
+    radioRect = { x: rx, y: ry, w: rw, h: rh };
 
     ctx.save();
 
     // 天线
-    ctx.strokeStyle = '#c5ccd6';
+    ctx.strokeStyle = '#c4bdb0';
     ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x + 26, y);
-    ctx.lineTo(x + 10, y - 48);
+    ctx.moveTo(rx + 26, ry);
+    ctx.lineTo(rx + 14, ry - 44);
     ctx.stroke();
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = '#eef2e8';
     ctx.beginPath();
-    ctx.arc(x + 10, y - 48, 4, 0, Math.PI * 2);
+    ctx.arc(rx + 14, ry - 44, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // 机身木壳
-    ctx.fillStyle = '#8c5e3c';
+    // 木壳机身
+    ctx.fillStyle = '#684938';
+    ctx.strokeStyle = '#c28f5c';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 16);
+    ctx.roundRect(rx, ry, rw, rh, 14);
     ctx.fill();
-    ctx.strokeStyle = '#b48257';
-    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // 天线顶与机顶的一小撮积雪（连点 2 下后抖落消失）
+    // 机顶蓬松积雪（连拍 2 下后抖落）
     if (state.snowOnRadio) {
-      ctx.fillStyle = '#f8f5f0';
+      ctx.fillStyle = '#f4f2e6';
       ctx.beginPath();
-      ctx.ellipse(x + 12, y - 49, 10, 6, -0.2, 0, Math.PI * 2);
-      ctx.ellipse(x + w * 0.55, y + 1, 36, 9, 0, Math.PI, 0);
+      ctx.ellipse(rx + rw * 0.25, ry - 1, 22, 7, 0, Math.PI, 0);
+      ctx.ellipse(rx + rw * 0.55, ry - 2, 26, 9, 0, Math.PI, 0);
+      ctx.ellipse(rx + rw * 0.8, ry - 1, 18, 6.5, 0, Math.PI, 0);
       ctx.fill();
     }
 
-    // 左侧复古扬声器网罩
-    ctx.fillStyle = '#53351f';
+    // 复古暖金背光刻度窗 + 指针
+    ctx.fillStyle = '#d6bc82';
     ctx.beginPath();
-    ctx.roundRect(x + 12, y + 14, 52, 56, 10);
+    ctx.roundRect(rx + 10, ry + 10, rw - 20, 28, 7);
     ctx.fill();
-    ctx.strokeStyle = '#c89b6e';
+    ctx.strokeStyle = '#856b44';
     ctx.lineWidth = 1.6;
-    for (let gy = y + 22; gy <= y + 62; gy += 8) {
+    for (let i = 0; i < 8; i++) {
+      const tx = rx + 18 + (i / 7) * (rw - 36);
       ctx.beginPath();
-      ctx.moveTo(x + 18, gy);
-      ctx.lineTo(x + 58, gy);
+      ctx.moveTo(tx, ry + (i % 2 === 0 ? 15 : 19));
+      ctx.lineTo(tx, ry + 32);
+      ctx.stroke();
+    }
+    const needleX = rx + 16 + (freqToPercent(currentFreq) / 100) * (rw - 32);
+    ctx.strokeStyle = '#c84b40';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(needleX, ry + 13);
+    ctx.lineTo(needleX, ry + 35);
+    ctx.stroke();
+
+    // 左下喇叭格栅
+    ctx.strokeStyle = '#b4956b';
+    ctx.lineWidth = 1.8;
+    for (let gy = ry + 48; gy <= ry + 66; gy += 6) {
+      ctx.beginPath();
+      ctx.moveTo(rx + 12, gy);
+      ctx.lineTo(rx + rw * 0.54, gy);
       ctx.stroke();
     }
 
-    // 右侧背光频率窗 + 实时联动指针
-    ctx.fillStyle = '#202b25';
-    ctx.beginPath();
-    ctx.roundRect(x + 72, y + 14, 48, 22, 6);
-    ctx.fill();
-    const needleX = x + 76 + (freqToPercent(currentFreq) / 100) * 40;
-    ctx.strokeStyle = '#ff6b6b';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(needleX, y + 16);
-    ctx.lineTo(needleX, y + 34);
-    ctx.stroke();
-
-    // 信号指示灯（红 -> 暖黄 -> 温柔暖绿）
+    // 信号灯与复古圆旋钮
     const ledFill =
       state.ledColor === 'green' ? '#6ee7b7' : state.ledColor === 'warm' ? '#ffd166' : '#e05252';
     ctx.fillStyle = ledFill;
     ctx.beginPath();
-    ctx.arc(x + 82, y + 54, 5.2, 0, Math.PI * 2);
+    ctx.arc(rx + rw - 12, ry + 48, 3.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // 复古旋钮
-    ctx.fillStyle = '#e7c38a';
+    const kx = rx + rw - 30;
+    const ky = ry + 57;
+    ctx.fillStyle = '#d9b982';
     ctx.beginPath();
-    ctx.arc(x + 106, y + 54, 11, 0, Math.PI * 2);
+    ctx.arc(kx, ky, 12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#6c472c';
-    ctx.lineWidth = 2;
-    const knobAngle = (freqToPercent(currentFreq) / 100) * Math.PI * 1.4 - 2.2;
+    ctx.strokeStyle = '#735538';
+    ctx.lineWidth = 2.2;
+    const ka = (freqToPercent(currentFreq) / 100) * Math.PI * 1.4 - 2.2;
     ctx.beginPath();
-    ctx.moveTo(x + 106, y + 54);
-    ctx.lineTo(x + 106 + Math.cos(knobAngle) * 8, y + 54 + Math.sin(knobAngle) * 8);
+    ctx.moveTo(kx, ky);
+    ctx.lineTo(kx + Math.cos(ka) * 8, ky + Math.sin(ka) * 8);
     ctx.stroke();
 
     ctx.restore();
@@ -928,7 +1075,6 @@ export function mountRadioTheater({
     rafId = requestAnimationFrame(loop);
   }
 
-  // 事件绑定：滑轨拖拽 + 画布点拍收音机
   dialTrackEl.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     audio.unlock();
@@ -950,7 +1096,6 @@ export function mountRadioTheater({
   dialTrackEl.addEventListener('pointerup', endDrag);
   dialTrackEl.addEventListener('pointercancel', endDrag);
 
-  // 点击画布上的收音机也可直接拍落积雪
   canvas.addEventListener('pointerdown', (e) => {
     if (state.catMode !== 'needKnock') return;
     const rect = canvas.getBoundingClientRect();
@@ -959,7 +1104,7 @@ export function mountRadioTheater({
     if (
       px >= radioRect.x - 24 &&
       px <= radioRect.x + radioRect.w + 24 &&
-      py >= radioRect.y - 54 &&
+      py >= radioRect.y - 52 &&
       py <= radioRect.y + radioRect.h + 20
     ) {
       handleKnockRadio();

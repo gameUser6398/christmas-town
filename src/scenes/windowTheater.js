@@ -39,6 +39,9 @@ export function mountWindowTheater({
         <div class="window-mullion-h"></div>
       </div>
 
+      <!-- 圣诞窗框松枝灯串与暖木窗台热饮装饰层 -->
+      <canvas class="window-decor-canvas" id="window-decor-canvas" aria-hidden="true"></canvas>
+
       <!-- 白雾擦拭交互层 -->
       <canvas class="window-frost-canvas" id="window-frost-canvas"></canvas>
 
@@ -94,6 +97,8 @@ export function mountWindowTheater({
 
   const bgCanvas = container.querySelector('#window-bg-canvas');
   const bgCtx = bgCanvas.getContext('2d');
+  const decorCanvas = container.querySelector('#window-decor-canvas');
+  const decorCtx = decorCanvas.getContext('2d');
   const frostCanvas = container.querySelector('#window-frost-canvas');
   const frostCtx = frostCanvas.getContext('2d');
   const videoEl = container.querySelector('#window-video');
@@ -154,6 +159,8 @@ export function mountWindowTheater({
 
     bgCanvas.width = Math.round(width * dpr);
     bgCanvas.height = Math.round(height * dpr);
+    decorCanvas.width = Math.round(width * dpr);
+    decorCanvas.height = Math.round(height * dpr);
 
     if (stage === 'frost') {
       frostCanvas.width = Math.round(width * dpr);
@@ -423,6 +430,139 @@ export function mountWindowTheater({
     bgCtx.restore();
   }
 
+  function renderWindowDecor() {
+    decorCtx.save();
+    decorCtx.clearRect(0, 0, decorCanvas.width, decorCanvas.height);
+    decorCtx.scale(dpr, dpr);
+
+    // 1. 窗框顶部垂挂圣诞松枝花环与暖金小彩灯
+    const topY = 16;
+    const pineColors = ['#244a37', '#2f5e45', '#3d7456'];
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26;
+      const x = 12 + t * (width - 24);
+      const sag = Math.sin(t * Math.PI) * 18 + Math.sin(t * Math.PI * 3) * 5;
+      const y = topY + sag;
+      decorCtx.save();
+      decorCtx.translate(x, y);
+      decorCtx.rotate((t - 0.5) * 0.6 + Math.sin(i * 1.9) * 0.35);
+      decorCtx.fillStyle = pineColors[i % pineColors.length];
+      decorCtx.beginPath();
+      decorCtx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+      decorCtx.fill();
+      decorCtx.restore();
+    }
+
+    // 红浆果点缀
+    for (let i = 1; i < 8; i++) {
+      const t = i / 8;
+      const x = 18 + t * (width - 36);
+      const y = topY + Math.sin(t * Math.PI) * 18 + 3;
+      decorCtx.fillStyle = '#d94848';
+      decorCtx.beginPath();
+      decorCtx.arc(x - 2.2, y, 2.3, 0, Math.PI * 2);
+      decorCtx.arc(x + 2.2, y + 1.5, 2.2, 0, Math.PI * 2);
+      decorCtx.fill();
+    }
+
+    // 暖金小灯串
+    for (let i = 0; i < 9; i++) {
+      const t = (i + 0.5) / 9;
+      const x = 18 + t * (width - 36);
+      const y = topY + Math.sin(t * Math.PI) * 19 + 7;
+      const glowA = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 2.8 + i * 0.9));
+      const bulbGlow = decorCtx.createRadialGradient(x, y, 1, x, y, 13);
+      bulbGlow.addColorStop(0, `rgba(255, 224, 136, ${(0.55 * glowA).toFixed(2)})`);
+      bulbGlow.addColorStop(1, 'rgba(255, 224, 136, 0)');
+      decorCtx.fillStyle = bulbGlow;
+      decorCtx.beginPath();
+      decorCtx.arc(x, y, 13, 0, Math.PI * 2);
+      decorCtx.fill();
+
+      decorCtx.fillStyle = `rgba(255, 241, 186, ${(0.7 + 0.3 * glowA).toFixed(2)})`;
+      decorCtx.beginPath();
+      decorCtx.arc(x, y, 2.8, 0, Math.PI * 2);
+      decorCtx.fill();
+    }
+
+    // 2. 底部暖木窗台 + 冒热气的热可可杯 + 冬青红果
+    const sillH = 34;
+    const sillY = height - sillH;
+    const sillGrad = decorCtx.createLinearGradient(0, sillY, 0, height);
+    sillGrad.addColorStop(0, '#8d5e3c');
+    sillGrad.addColorStop(0.28, '#6e4529');
+    sillGrad.addColorStop(1, '#4d2f1b');
+    decorCtx.fillStyle = sillGrad;
+    decorCtx.fillRect(0, sillY, width, sillH);
+
+    decorCtx.fillStyle = 'rgba(255, 228, 172, 0.25)';
+    decorCtx.fillRect(10, sillY, width - 20, 2.5);
+
+    // 右下角热可可马克杯（避开底部中间提示胶囊）
+    const mugX = width - 46;
+    const mugY = sillY - 12;
+    decorCtx.save();
+    decorCtx.translate(mugX, mugY);
+
+    // 袅袅白烟
+    decorCtx.strokeStyle = 'rgba(255, 250, 240, 0.45)';
+    decorCtx.lineWidth = 1.8;
+    decorCtx.lineCap = 'round';
+    for (let s = 0; s < 2; s++) {
+      const drift = Math.sin(time * 2.1 + s * 2.1) * 3;
+      const rise = (time * 10 + s * 9) % 16;
+      decorCtx.beginPath();
+      decorCtx.moveTo(-4 + s * 8, -14 - rise * 0.25);
+      decorCtx.quadraticCurveTo(
+        -4 + s * 8 + drift,
+        -22 - rise * 0.45,
+        -3 + s * 8 - drift * 0.6,
+        -30 - rise * 0.6
+      );
+      decorCtx.stroke();
+    }
+
+    // 杯把
+    decorCtx.strokeStyle = '#efe5d6';
+    decorCtx.lineWidth = 3;
+    decorCtx.beginPath();
+    decorCtx.arc(11, 2, 5.5, -Math.PI * 0.45, Math.PI * 0.45);
+    decorCtx.stroke();
+
+    // 奶油红纹陶瓷杯身
+    decorCtx.fillStyle = '#fff9ee';
+    decorCtx.beginPath();
+    decorCtx.roundRect(-12, -10, 24, 24, [3, 3, 7, 7]);
+    decorCtx.fill();
+    decorCtx.fillStyle = '#d3504f';
+    decorCtx.fillRect(-12, -2, 24, 5);
+    decorCtx.fillStyle = '#5e3824';
+    decorCtx.beginPath();
+    decorCtx.ellipse(0, -10, 11, 3, 0, 0, Math.PI * 2);
+    decorCtx.fill();
+    decorCtx.restore();
+
+    // 左下角冬青叶与三颗小红果
+    const hollyX = 40;
+    const hollyY = sillY + 3;
+    decorCtx.save();
+    decorCtx.translate(hollyX, hollyY);
+    decorCtx.fillStyle = '#2d5c43';
+    decorCtx.beginPath();
+    decorCtx.ellipse(-10, -2, 10, 4.5, -0.3, 0, Math.PI * 2);
+    decorCtx.ellipse(9, -3, 10, 4.5, 0.28, 0, Math.PI * 2);
+    decorCtx.fill();
+    decorCtx.fillStyle = '#dc4c4c';
+    decorCtx.beginPath();
+    decorCtx.arc(0, -2, 3, 0, Math.PI * 2);
+    decorCtx.arc(-4, 1, 2.6, 0, Math.PI * 2);
+    decorCtx.arc(4, 1, 2.6, 0, Math.PI * 2);
+    decorCtx.fill();
+    decorCtx.restore();
+
+    decorCtx.restore();
+  }
+
   function loop(now) {
     if (destroyed) return;
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
@@ -439,6 +579,7 @@ export function mountWindowTheater({
     }
 
     renderBackgroundScene();
+    renderWindowDecor();
     rafId = requestAnimationFrame(loop);
   }
 

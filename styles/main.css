@@ -1226,6 +1226,26 @@ body {
   color: #8c7058;
 }
 
+.basket-undo-btn {
+  border: 1.5px solid #decba8;
+  background: #fff9ec;
+  color: #7d5434;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(140, 94, 60, 0.16);
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.basket-undo-btn:active {
+  transform: translateY(1px);
+  background: #f6ead2;
+}
+
 .basket-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -1368,6 +1388,15 @@ body {
   transform: translateY(-50%);
   background: linear-gradient(180deg, #4b2f1c, #744c30, #4b2f1c);
   opacity: 0.72;
+}
+
+.window-decor-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  pointer-events: none;
 }
 
 .window-frost-canvas {
