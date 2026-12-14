@@ -2,12 +2,13 @@
   {
     "id": "borrowed_cat",
     "source_sha256": "ce3cda966bea480d478275436f46d03011893dfdcdaca3594c8877eff3356057",
+    "output_sha256": "ac664afb9e4750973de78cef2ce583bcf602225f8065f204e1b4b673bf3ada0e",
     "source_trim_seconds": 4.0,
     "duration_seconds": 18.601,
-    "gain_db": 1.13,
+    "gain_db": -0.01,
     "output_rms_db": -21.02,
-    "output_peak_db": -4.13,
-    "output_sha256": "c29fd1eb2af677555b1a4296f084fbec988dd135048c748cc695ecf9e21a8d7b"
+    "output_peak_db": -5.34,
+    "quiet_section_boost_limit_db": 3
   },
   {
     "id": "zaifeixing",

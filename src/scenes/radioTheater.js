@@ -237,6 +237,7 @@ export function mountRadioTheater({
     const isCurrent = () => !destroyed && activeStation === stationKey && playbackVersion === version;
     retryBtnEl.classList.add('hidden');
     audio.playRadioRecording(track.url, {
+      recordingOnly: track.id === 'borrowed_cat',
       onWaiting: () => {
         if (isCurrent()) playbackStatus = 'loading';
         if (isCurrent()) signalTextEl.textContent = `${STATIONS[stationKey].freq.toFixed(2)} · 正在加载 ${track.label}…`;

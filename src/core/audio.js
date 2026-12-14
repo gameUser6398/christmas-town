@@ -3,7 +3,7 @@
  * - 兼容 iOS Safari 首次点击解锁
  * - 内置 Animalese 动森口音合成
  * - 内置木琴/八音盒/军鼓/铜镲/雪橇铃铛/螺旋桨/转场音效
- * - 内置 1 号剧场《Jingle Bells》Solo 与 2 号剧场电台白噪音 + 4 首随机彩蛋合成兜底 + 《Silent Night》八音盒
+ * - 内置 1 号剧场《Jingle Bells》Solo、电台调频底噪与《Silent Night》八音盒；歌曲使用真实录音
  */
 
 const VOICE_PROFILES = {
@@ -31,6 +31,7 @@ class AudioEngine {
     this.ctx = null;
     this.masterGain = null;
     this.muted = false;
+    this.recordingOnly = false;
     this.unlocked = false;
     this.planeNodes = null;
     this.radioStaticNodes = null;
@@ -50,7 +51,7 @@ class AudioEngine {
       if (!AudioCtx) return false;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.78;
+      this.masterGain.gain.value = (this.muted || this.recordingOnly) ? 0 : 0.78;
       this.masterGain.connect(this.ctx.destination);
     }
 
@@ -76,10 +77,19 @@ class AudioEngine {
   setMuted(muted) {
     this.muted = Boolean(muted);
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.78, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime((this.muted || this.recordingOnly) ? 0 : 0.78, this.ctx.currentTime, 0.02);
     }
     if (this.activeHtmlAudio) {
       this.activeHtmlAudio.muted = this.muted;
+    }
+  }
+
+  setRecordingOnly(enabled) {
+    this.recordingOnly = Boolean(enabled);
+    if (this.masterGain && this.ctx) {
+      // 静音合成总线而非 HTML 录音，连已经响起的口音/底噪也一起关闭。
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime((this.muted || this.recordingOnly) ? 0 : 0.78, this.ctx.currentTime);
     }
   }
 
@@ -88,7 +98,7 @@ class AudioEngine {
   }
 
   _ready() {
-    if (this.muted) return false;
+    if (this.muted || this.recordingOnly) return false;
     if (!this.ctx) this.unlock();
     if (!this.ctx) return false;
     if (this.ctx.state === 'suspended') {
@@ -944,8 +954,9 @@ class AudioEngine {
   }
 
   /** 在调频手势中立即调用 play，避免等待 canplay 后丢失播放授权。 */
-  playRadioRecording(url, { onEnded, onError, onPlaying, onWaiting } = {}) {
+  playRadioRecording(url, { onEnded, onError, onPlaying, onWaiting, recordingOnly = false } = {}) {
     this.stopExternalAudio();
+    this.setRecordingOnly(recordingOnly);
     let el = this.radioAudioCache.get(url);
     if (!el) {
       el = new Audio();
@@ -1039,6 +1050,7 @@ class AudioEngine {
       }
       this.activeHtmlAudio = null;
     }
+    this.setRecordingOnly(false);
   }
 }
 

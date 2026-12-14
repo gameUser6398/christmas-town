@@ -92,6 +92,29 @@ test('加载未完成时退出不丢失原有续播位置；停留播放不再�
  const pending=a.playRadioRecording('song');a.stopExternalAudio();await pending;assert.equal(a.clipOffsets.get('song'),7);
  el.readyState=1;await a.playRadioRecording('song');assert.equal(el.currentTime,7);assert.equal(h.timers.size,0);a.stopExternalAudio();
 });
+test('借来的猫独占录音：合成总线关闭，静音切换不漏音，离开后恢复其他音效',async()=>{
+ const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;
+ let gain=0.78,cancelled=0;
+ a.ctx={currentTime:1,state:'running'};
+ a.masterGain={gain:{cancelScheduledValues(){cancelled++;},setValueAtTime(v){gain=v;},setTargetAtTime(v){gain=v;}}};
+ await a.playRadioRecording('cat',{recordingOnly:true});assert.equal(gain,0);assert.equal(a._ready(),false);assert.equal(a.activeHtmlAudio.muted,false);assert.ok(cancelled>0);
+ a.setMuted(true);assert.equal(a.activeHtmlAudio.muted,true);a.setMuted(false);assert.equal(gain,0);assert.equal(a.activeHtmlAudio.muted,false);
+ await a.playRadioRecording('other');assert.equal(gain,0.78);assert.equal(a._ready(),true);
+ await a.playRadioRecording('cat',{recordingOnly:true});a.activeHtmlAudio.emit('ended');assert.equal(gain,0.78);assert.equal(a.recordingOnly,false);
+ await a.playRadioRecording('cat',{recordingOnly:true});a.setMuted(true);a.stopExternalAudio();assert.equal(gain,0);assert.equal(a.recordingOnly,false);a.setMuted(false);assert.equal(gain,0.78);
+ a.radioAudioCache.get('cat').play=()=>Promise.reject(new Error('blocked'));
+ await a.playRadioRecording('cat',{recordingOnly:true});assert.equal(gain,0.78);assert.equal(a.recordingOnly,false);
+});
+test('只有借来的猫选择录音独占模式，其余四首保持原有音效',()=>{
+ const plays=[];const math=Object.create(Math);math.random=()=>0;
+ const audio=new Proxy({playRadioRecording:(url,callbacks)=>plays.push({url,callbacks})},{get:(target,key)=>target[key]||(()=>{})});
+ const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{audio,Math:math});const unmount=h.api.mountRadioTheater({container:h.container});
+ drag(h,10,10+0.6/4.4*362);plays.at(-1).callbacks.onEnded();
+ drag(h,10,10+1.1/4.4*362);plays.at(-1).callbacks.onEnded();math.random=()=>0.99;plays.at(-1).callbacks.onEnded();
+ assert.equal(new Set(plays.map(p=>p.url)).size,5);
+ for(const p of plays)assert.equal(p.callbacks.recordingOnly,p.url==='cat.m4a');
+ unmount();
+});
 test('9.80来回调台保持同一首且只有ended换歌；10.90随机不连重复',()=>{
  const plays=[];const audio=new Proxy({playRadioRecording:(url,callbacks)=>plays.push({url,callbacks})},{get:(target,key)=>target[key]||(()=>{})});
  const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{audio});const unmount=h.api.mountRadioTheater({container:h.container});
