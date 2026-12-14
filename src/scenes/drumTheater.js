@@ -8,6 +8,7 @@
 import { audio } from '../core/audio.js';
 import { dialogue } from '../core/dialogue.js';
 import { store, THEATER_META } from '../core/storage.js';
+import { discoverEgg } from '../core/eggs.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -76,6 +77,8 @@ export function mountDrumTheater({
   // 剧情状态：intro | wait1 | wait2 | wait3 | wait4 | solo | done
   let phase = 'intro';
   let inputLocked = true;
+  let freePlayReady = false;
+  let lastFreeHit = -10;
 
   // 角色与道具动画参数
   const anim = {
@@ -176,6 +179,7 @@ export function mountDrumTheater({
   }
 
   async function startIntro() {
+    freePlayReady = false;
     phase = 'intro';
     inputLocked = true;
     finishBarEl.classList.add('hidden');
@@ -335,6 +339,7 @@ export function mountDrumTheater({
       if (destroyed) return;
 
       finishBarEl.classList.remove('hidden');
+      freePlayReady = true;
     }
   }
 
@@ -982,6 +987,22 @@ export function mountDrumTheater({
     handleBeatTap();
   });
 
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!freePlayReady || phase !== 'done' || time - lastFreeHit < 0.1) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * width / rect.width;
+    const py = (e.clientY - rect.top) * height / rect.height;
+    const cx = width * 0.5, cy = height * 0.52;
+    const drumHit = Math.abs(px - (cx - 18)) < 38 && Math.abs(py - (cy - 12)) < 30;
+    const cymbalHit = Math.abs(px - (cx + 48)) < 30 && Math.abs(py - (cy - 38)) < 24;
+    if (!drumHit && !cymbalHit) return;
+    e.preventDefault(); audio.unlock(); lastFreeHit = time;
+    if (cymbalHit) { audio.playCrashCymbal(0, 0.1); anim.cymbalSwing = 1; }
+    else { audio.playSnare(0, 0.16); anim.drumHit = 1; }
+    anim.penguinBounce = 0.7; anim.penguinTilt = cymbalHit ? 0.14 : -0.14;
+    spawnNote(px, py - 20); discoverEgg('drum');
+  });
+
   container.querySelector('#drum-btn-replay')?.addEventListener('click', () => {
     audio.unlock();
     audio.playTap();
@@ -1002,7 +1023,11 @@ export function mountDrumTheater({
 
   resize();
   rafId = requestAnimationFrame(loop);
-  startIntro();
+  if (store.isCompleted('drum')) {
+    phase = 'done'; freePlayReady = true; hidePad();
+    anim.mood = 'cool'; anim.sunglassesActive = true; anim.sunglassesY = 0; anim.lightsLitCount = 9;
+    updateDots(4); finishBarEl.classList.remove('hidden');
+  } else startIntro();
 
   return () => {
     destroyed = true;

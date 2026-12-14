@@ -62,6 +62,7 @@ function createDefaultState() {
       window: false,
     },
     unlockedOrnaments: [],
+    discoveredEggs: [],
     treePlacements: [],
     cardUnlocked: false,
     grandFinaleShown: false,
@@ -88,6 +89,7 @@ class ProgressStore {
         completed: { ...base.completed, ...(parsed.completed || {}) },
         unlockedOrnaments: Array.isArray(parsed.unlockedOrnaments) ? parsed.unlockedOrnaments : [],
         treePlacements: Array.isArray(parsed.treePlacements) ? parsed.treePlacements : [],
+        discoveredEggs: Array.isArray(parsed.discoveredEggs) ? [...new Set(parsed.discoveredEggs.filter(id => ['moon', 'cat', 'bear', 'snowman', 'drum'].includes(id)))] : [],
       };
       loaded.unlockedOrnaments = loaded.unlockedOrnaments.filter((id) => id !== 'plane');
       if (loaded.completed.tree && !loaded.unlockedOrnaments.includes('tree_star')) loaded.unlockedOrnaments.push('tree_star');
@@ -153,6 +155,14 @@ class ProgressStore {
       this.state.introSeen = true;
       this._save();
     }
+  }
+
+  discoverEgg(id) {
+    if (!['moon', 'cat', 'bear', 'snowman', 'drum'].includes(id) || this.state.discoveredEggs.includes(id)) return false;
+    this.state.discoveredEggs.push(id);
+    if (id === 'bear' && !this.state.unlockedOrnaments.includes('scarf_ball')) this.state.unlockedOrnaments.push('scarf_ball');
+    this._save();
+    return true;
   }
 
   markGrandFinaleShown() {

@@ -16,6 +16,7 @@ function harness(file, exports, extras = {}) {
     querySelector(id) {if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id);}
     querySelectorAll() {return [];}
     addEventListener(type, fn) {(this.handlers[type] ||= []).push(fn);}
+    setAttribute(name,value){(this.attributes ||= {})[name]=value;}
     fire(type, props={}) {for (const fn of this.handlers[type] || []) fn({type,pointerId:1,clientX:0,clientY:0,preventDefault(){},...props});}
     getBoundingClientRect(){return {left:0,top:0,width:390,height:760};}
     getContext(){return ctx;}
@@ -86,11 +87,13 @@ test('慢加载不会在1.5秒后变成合成曲，切台取消旧加载，失�
  assert.equal((await a.playRadioRecording('new',{onError:()=>errors++})).source,'error');assert.equal(errors,1);
  next.play=()=>Promise.resolve();assert.equal((await a.playRadioRecording('new')).source,'local-file');a.stopExternalAudio();
 });
-test('加载未完成时退出不丢失原有续播位置；停留播放不再五秒截停',async()=>{
+test('加载未完成时退出不丢续播位置；短片段播完停止且保存位置',async()=>{
  const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;
  a.preloadRadioTracks(['song']);const el=a.radioAudioCache.get('song');el.readyState=0;a.clipOffsets.set('song',7);
  const pending=a.playRadioRecording('song');a.stopExternalAudio();await pending;assert.equal(a.clipOffsets.get('song'),7);
- el.readyState=1;await a.playRadioRecording('song');assert.equal(el.currentTime,7);assert.equal(h.timers.size,0);a.stopExternalAudio();
+ let clipped=0;el.readyState=1;await a.playRadioRecording('song',{onClipEnd:()=>clipped++});assert.equal(el.currentTime,7);
+ el.currentTime=12;h.runTimer(5000);assert.equal(a.activeHtmlAudio,null);assert.equal(a.clipOffsets.get('song'),12);assert.equal(clipped,1);assert.equal(h.timers.size,0);
+ el.emit('playing');assert.equal(a.activeHtmlAudio,null);assert.equal(clipped,1);
 });
 test('借来的猫独占录音：合成总线关闭，静音切换不漏音，离开后恢复其他音效',async()=>{
  const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;
@@ -109,17 +112,23 @@ test('只有借来的猫选择录音独占模式，其余四首保持原有音�
  const plays=[];const math=Object.create(Math);math.random=()=>0;
  const audio=new Proxy({playRadioRecording:(url,callbacks)=>plays.push({url,callbacks})},{get:(target,key)=>target[key]||(()=>{})});
  const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{audio,Math:math});const unmount=h.api.mountRadioTheater({container:h.container});
- drag(h,10,10+0.6/4.4*362);plays.at(-1).callbacks.onEnded();
- drag(h,10,10+1.1/4.4*362);plays.at(-1).callbacks.onEnded();math.random=()=>0.99;plays.at(-1).callbacks.onEnded();
+ drag(h,10,10+0.6/4.4*362);plays.at(-1).callbacks.onEnded();drag(h,100,100-0.6/4.4*362);drag(h,10,10+0.6/4.4*362);
+ drag(h,10,10+1.1/4.4*362);drag(h,100,100-1.1/4.4*362);drag(h,10,10+1.1/4.4*362);
+ math.random=()=>0.99;drag(h,100,100-1.1/4.4*362);drag(h,10,10+1.1/4.4*362);
  assert.equal(new Set(plays.map(p=>p.url)).size,5);
  for(const p of plays)assert.equal(p.callbacks.recordingOnly,p.url==='cat.m4a');
  unmount();
 });
-test('9.80来回调台保持同一首且只有ended换歌；10.90随机不连重复',()=>{
+test('9.80短片段后不自动连播，整首结束也等再次调入才换歌；10.90随机不连重复',()=>{
  const plays=[];const audio=new Proxy({playRadioRecording:(url,callbacks)=>plays.push({url,callbacks})},{get:(target,key)=>target[key]||(()=>{})});
  const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{audio});const unmount=h.api.mountRadioTheater({container:h.container});
  drag(h,10,10+0.6/4.4*362);const first=plays.at(-1);drag(h,100,100-0.6/4.4*362);drag(h,10,10+0.6/4.4*362);assert.equal(plays.at(-1).url,first.url);
- plays.at(-1).callbacks.onEnded();assert.notEqual(plays.at(-1).url,first.url);
+ const count=plays.length;plays.at(-1).callbacks.onClipEnd();assert.equal(plays.length,count);
+ // 只是点击或松手不能重播已停止的片段。
+ h.e('#radio-dial-track').fire('pointerdown',{clientX:100});h.e('#radio-dial-track').fire('pointerup',{clientX:100});assert.equal(plays.length,count);
+ drag(h,100,100-0.6/4.4*362);drag(h,10,10+0.6/4.4*362);assert.equal(plays.at(-1).url,first.url);
+ const beforeEnd=plays.length;plays.at(-1).callbacks.onEnded();assert.equal(plays.length,beforeEnd);
+ drag(h,100,100-0.6/4.4*362);drag(h,10,10+0.6/4.4*362);assert.notEqual(plays.at(-1).url,first.url);
  drag(h,10,10+1.1/4.4*362);const hype=plays.at(-1).url;drag(h,100,100-1.1/4.4*362);drag(h,10,10+1.1/4.4*362);assert.notEqual(plays.at(-1).url,hype);
  const latest=plays.at(-1);latest.callbacks.onError();assert.equal(h.e('#btn-retry-radio').classList.contains('hidden'),false);h.e('#btn-retry-radio').fire('click');assert.equal(plays.at(-1).url,latest.url);
  unmount();
@@ -194,13 +203,107 @@ test('小熊主动讲解操作与剩余数量，五件后提示长按，离场�
  assert.ok(messages.some(m=>m.text.includes('还差 4')));assert.match(messages.at(-1).text,/长按树顶.*光圈/);unmount();
 });
 
-test('五首电台指向已解码审计的真实录音成品，响度统一且未替换素材',()=>{
+test('五首电台恢复原文件，文件哈希与用户原录音一致，移除加工素材',()=>{
  const {createHash}=require('node:crypto');const h=harness('src/core/audio.js','MEDIA_ASSETS');
- const manifest=JSON.parse(fs.readFileSync(path.join(root,'assets/audio/leveled/manifest.json'),'utf8'));assert.equal(manifest.length,5);
- for(const item of manifest){
-  const source=fs.readFileSync(path.join(root,`assets/audio/${item.id}.m4a`));const output=fs.readFileSync(path.join(root,h.api.MEDIA_ASSETS.radioTracks[item.id]));
-  assert.equal(createHash('sha256').update(source).digest('hex'),item.source_sha256);
-  assert.equal(createHash('sha256').update(output).digest('hex'),item.output_sha256);
-  assert.ok(Math.abs(item.output_rms_db+21)<0.2);assert.ok(item.output_peak_db<0);assert.ok(item.duration_seconds>10);
+ const originals=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/original-radio-sha256.json'),'utf8'));assert.equal(Object.keys(originals).length,5);
+ for(const [id,hash] of Object.entries(originals)){
+  assert.equal(h.api.MEDIA_ASSETS.radioTracks[id],`./assets/audio/${id}.m4a`);
+  const output=fs.readFileSync(path.join(root,h.api.MEDIA_ASSETS.radioTracks[id]));
+  assert.equal(createHash('sha256').update(output).digest('hex'),hash);
  }
+ assert.equal(fs.existsSync(path.join(root,'assets/audio/leveled/manifest.json')),false);
+});
+
+test('每首都是4.6至5.2秒短片段；后台时间事件同样截停，切台撤销旧计时',async()=>{
+ const scene=harness('src/scenes/radioTheater.js','STATIONS');
+ const durations=[...scene.api.STATIONS.pop.tracks,...scene.api.STATIONS.hype.tracks].map(t=>t.maxPlayMs);
+ assert.deepEqual(Array.from(durations),[4800,4800,5200,5000,4600]);
+ const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;let clipped=0;
+ await a.playRadioRecording('short',{maxPlayMs:4600,onClipEnd:()=>clipped++});const el=a.activeHtmlAudio;
+ el.currentTime=4.6;el.emit('timeupdate');assert.equal(clipped,1);assert.equal(a.activeHtmlAudio,null);assert.equal(h.timers.size,0);
+ await a.playRadioRecording('old',{onClipEnd:()=>clipped++});await a.playRadioRecording('new',{maxPlayMs:4800});
+ assert.equal([...h.timers.values()].some(t=>t.ms===5000),false);h.runTimer(4800);assert.equal(clipped,1);assert.equal(a.activeHtmlAudio,null);
+ let ended=0;a.clipOffsets.set('last',15);await a.playRadioRecording('last',{onEnded:()=>ended++,onClipEnd:()=>clipped++});
+ a.activeHtmlAudio.currentTime=20;a.activeHtmlAudio.emit('timeupdate');assert.equal(ended,1);assert.equal(clipped,1);
+});
+
+test('彩蛋存档兼容旧记录、发现幂等、挂件持久化、重置清空',()=>{
+ const h=harness('src/core/storage.js','ProgressStore');let raw=JSON.stringify({completed:{tree:true},discoveredEggs:'bad'});
+ h.sandbox.window.localStorage.getItem=()=>raw;h.sandbox.window.localStorage.setItem=(_,value)=>raw=value;
+ const s=new h.api.ProgressStore();assert.equal(s.getState().discoveredEggs.length,0);
+ assert.equal(s.discoverEgg('bear'),true);assert.equal(s.discoverEgg('bear'),false);assert.equal(s.discoverEgg('invalid'),false);
+ assert.ok(new h.api.ProgressStore().getState().unlockedOrnaments.includes('scarf_ball'));
+ assert.deepEqual(Array.from(new h.api.ProgressStore().getState().discoveredEggs),['bear']);
+ s.resetAll();assert.equal(s.getState().discoveredEggs.length,0);assert.equal(s.getState().unlockedOrnaments.length,0);
+});
+
+test('设置在结局飞行结束后显示五个彩蛋名字与发现状态',()=>{
+ const h=harness('src/core/eggs.js','eggListMarkup,EASTER_EGGS');
+ const before=h.api.eggListMarkup({grandFinaleShown:false,discoveredEggs:['moon']});assert.ok(!before.includes('摘一颗冬夜流星'));
+ const after=h.api.eggListMarkup({grandFinaleShown:true,discoveredEggs:['moon']});
+ for(const egg of h.api.EASTER_EGGS)assert.ok(after.includes(egg.name));
+ assert.equal((after.match(/已发现/g)||[]).length,1);assert.equal((after.match(/等你发现/g)||[]).length,4);
+ const townHarness=harness('src/scenes/townScene.js','TownScene');let finished=0;
+ const town=new townHarness.api.TownScene({canvas:townHarness.container,onFinaleComplete:()=>finished++});
+ town.playGrandFinaleBanner();town._update(8.99);assert.equal(finished,0);town._update(0.02);assert.equal(finished,1);town._update(2);assert.equal(finished,1);
+});
+
+test('月亮和雪人点击命中；各屏幕比例一致；拖动与取消不误触彩蛋',()=>{
+ const found=[];const h=harness('src/scenes/townScene.js','TownScene',{discoverEgg:id=>found.push(id)});
+ const town=new h.api.TownScene({canvas:h.container});
+ for(const [w,height] of [[320,568],[390,844],[800,400]]){
+  h.container.clientWidth=w;h.container.clientHeight=height;h.container.getBoundingClientRect=()=>({left:0,top:0,width:w,height});town.resize();
+  const moon={clientX:w*0.82,clientY:height*0.12,pointerId:1};town.time+=3;
+  town._onPointerDown(moon);town._onPointerUp({...moon,type:'pointerup'});assert.equal(found.at(-1),'moon');assert.equal(town.mode,'idle');
+  const count=found.length;town._onPointerDown(moon);town._onPointerUp({...moon,type:'pointercancel'});assert.equal(found.length,count);
+  town._onPointerDown(moon);town._onPointerUp({...moon,clientX:moon.clientX-80,type:'pointerup'});assert.equal(found.length,count);
+  town.setActive(true);const snow={clientX:156*town.mapScale+town.mapOffsetX,clientY:(720*0.53-5)*town.mapScale+town.mapOffsetY,pointerId:1};
+  town.snowmanWiggle=0;town._onPointerDown(snow);town._onPointerUp({...snow,type:'pointerup'});assert.equal(found.at(-1),'snowman');assert.equal(town.mode,'idle');
+ }
+ town._update(2);assert.equal(town.snowmanWiggle,0);assert.equal(town.meteors.length,0);
+});
+
+test('睡猫重访可摸头，只在头部命中且节流；重新调频不触发摸猫',()=>{
+ const found=[];const store={isCompleted:()=>true,getState:()=>({}),markCompleted(){}};
+ const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{store,discoverEgg:id=>found.push(id)});const unmount=h.api.mountRadioTheater({container:h.container});
+ const canvas=h.e('#radio-canvas');canvas.fire('pointerdown',{clientX:120,clientY:406});assert.deepEqual(found,['cat']);
+ canvas.fire('pointerdown',{clientX:120,clientY:406});canvas.fire('pointerdown',{clientX:300,clientY:500});assert.equal(found.length,1);
+ h.e('#radio-btn-replay').fire('click');canvas.fire('pointerdown',{clientX:120,clientY:406});assert.equal(found.length,1);unmount();
+});
+
+test('小熊只在树亮后送挂件，奖励不重复，可真实摆放并重访保留',()=>{
+ const storage=harness('src/core/storage.js','ProgressStore');const s=new storage.api.ProgressStore();
+ const h=harness('src/scenes/treeTheater.js','mountTreeTheater',{store:s,discoverEgg:id=>s.discoverEgg(id)});let unmount=h.api.mountTreeTheater({container:h.container});
+ h.e('#tree-canvas').fire('pointerdown',{clientX:345,clientY:488});assert.equal(s.getState().discoveredEggs.length,0);unmount();s.markCompleted('tree');
+ const h2=harness('src/scenes/treeTheater.js','mountTreeTheater',{store:s,discoverEgg:id=>s.discoverEgg(id)});unmount=h2.api.mountTreeTheater({container:h2.container});
+ h2.e('#tree-canvas').fire('pointerdown',{clientX:345,clientY:488});h2.e('#tree-canvas').fire('pointerdown',{clientX:345,clientY:488});
+ assert.equal(s.getState().unlockedOrnaments.filter(id=>id==='scarf_ball').length,1);
+ h2.e('#tree-canvas').fire('pointerdown',{clientX:195,clientY:350});assert.equal(s.getState().treePlacements.at(-1).kind,'scarf_ball');unmount();
+ const h3=harness('src/scenes/treeTheater.js','mountTreeTheater',{store:s,discoverEgg:id=>s.discoverEgg(id)});const stop=h3.api.mountTreeTheater({container:h3.container});
+ assert.ok(h3.e('#basket-grid').innerHTML.includes('围巾雪球'));h3.frame(20);stop();
+});
+
+test('通关后直接点鼓和镲自由演奏；重玩时不抢主线输入',()=>{
+ const found=[],sounds=[];const audio=new Proxy({playSnare:()=>sounds.push('drum'),playCrashCymbal:()=>sounds.push('cymbal')},{get:(o,k)=>o[k]||(()=>{})});
+ const h=harness('src/scenes/drumTheater.js','mountDrumTheater',{audio,store:{isCompleted:()=>true},discoverEgg:id=>found.push(id)});const unmount=h.api.mountDrumTheater({container:h.container});
+ h.e('#drum-canvas').fire('pointerdown',{clientX:177,clientY:383});h.frame(100);h.frame(200);h.frame(300);
+ h.e('#drum-canvas').fire('pointerdown',{clientX:243,clientY:357});assert.deepEqual(sounds,['drum','cymbal']);assert.equal(found.length,2);
+ h.e('#drum-btn-replay').fire('click');h.frame(400);h.frame(500);h.frame(600);h.e('#drum-canvas').fire('pointerdown',{clientX:177,clientY:383});assert.equal(found.length,2);unmount();
+});
+
+test('主流程实际接入设置名单与结局提示，未通关预览不会解锁',()=>{
+ const base=harness('src/core/storage.js','ProgressStore,THEATER_META,THEATER_ORDER');const store=new base.api.ProgressStore();
+ const eggs=harness('src/core/eggs.js','eggListMarkup');const messages=[];
+ const h=harness('src/main.js','townScene,updateProgressUI',{
+  store,THEATER_META:base.api.THEATER_META,THEATER_ORDER:base.api.THEATER_ORDER,
+  document:{getElementById:id=>base.e('#'+id)},eggListMarkup:eggs.api.eggListMarkup,
+  TownScene:class{constructor(options){this.options=options;}},
+  dialogue:{toast:text=>messages.push(text)},
+ });
+ h.api.townScene.options.onFinaleComplete();assert.equal(messages.length,0);assert.equal(store.getState().grandFinaleShown,false);
+ for(const id of base.api.THEATER_ORDER)store.markCompleted(id);
+ assert.ok(!base.e('#egg-list').innerHTML.includes('摘一颗冬夜流星'));
+ h.api.townScene.options.onFinaleComplete();assert.equal(store.getState().grandFinaleShown,true);
+ assert.match(messages.at(-1),/右上角.*设置/);assert.ok(base.e('#egg-list').innerHTML.includes('摘一颗冬夜流星'));
+ store.discoverEgg('moon');assert.match(base.e('#egg-list').innerHTML,/已发现/);
 });

@@ -660,6 +660,8 @@ body {
 }
 
 .modal-card {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
   width: 100%;
   max-width: 350px;
   background: var(--bubble-bg);
@@ -677,6 +679,11 @@ body {
   justify-content: space-between;
   margin-bottom: 12px;
 }
+
+.egg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e6dac3; font-size: 13px; }
+.egg-row > span:last-child { flex-shrink: 0; font-size: 11px; color: #88745d; }
+.egg-row.found > span:last-child { color: #3c7155; }
+.egg-note { font-size: 13px; line-height: 1.7; color: #88745d; }
 
 .modal-header h2 {
   margin: 0;

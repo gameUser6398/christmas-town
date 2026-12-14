@@ -9,6 +9,7 @@
 import { audio, MEDIA_ASSETS } from '../core/audio.js';
 import { dialogue } from '../core/dialogue.js';
 import { store, THEATER_META } from '../core/storage.js';
+import { discoverEgg } from '../core/eggs.js';
 
 const MIN_FREQ = 8.8;
 const MAX_FREQ = 13.2;
@@ -19,6 +20,7 @@ const STATIONS = {
     tracks: [
       {
         id: 'love_119',
+        maxPlayMs: 4800,
         label: 'Love 119',
         url: MEDIA_ASSETS.radioTracks.love_119,
         praisePool: ['豪庭～～♪', '豪庭！♪', '好听～～♪'],
@@ -26,6 +28,7 @@ const STATIONS = {
       },
       {
         id: 'tokyo_miao',
+        maxPlayMs: 4800,
         label: 'Tokyo Miao',
         url: MEDIA_ASSETS.radioTracks.tokyo_miao,
         praisePool: ['豪庭～～♪', '豪庭！♪', '好听～～♪'],
@@ -38,6 +41,7 @@ const STATIONS = {
     tracks: [
       {
         id: 'zaifeixing',
+        maxPlayMs: 5200,
         label: '星游记 · 再飞行',
         url: MEDIA_ASSETS.radioTracks.zaifeixing,
         mode: 'adventure',
@@ -45,6 +49,7 @@ const STATIONS = {
       },
       {
         id: 'borrowed_cat',
+        maxPlayMs: 5000,
         label: '借来的猫',
         url: MEDIA_ASSETS.radioTracks.borrowed_cat,
         mode: 'miau',
@@ -52,6 +57,7 @@ const STATIONS = {
       },
       {
         id: 'montagem_miau',
+        maxPlayMs: 4600,
         label: 'Montagem Miau',
         url: MEDIA_ASSETS.radioTracks.montagem_miau,
         mode: 'miau',
@@ -180,6 +186,7 @@ export function mountRadioTheater({
     ledColor: 'red',
     roomDim: 0,
     locked: false,
+    petTime: 0,
   };
 
   const windowSnow = Array.from({ length: 26 }, () => ({
@@ -237,6 +244,7 @@ export function mountRadioTheater({
     const isCurrent = () => !destroyed && activeStation === stationKey && playbackVersion === version;
     retryBtnEl.classList.add('hidden');
     audio.playRadioRecording(track.url, {
+      maxPlayMs: track.maxPlayMs,
       recordingOnly: track.id === 'borrowed_cat',
       onWaiting: () => {
         if (isCurrent()) playbackStatus = 'loading';
@@ -257,8 +265,15 @@ export function mountRadioTheater({
       onEnded: () => {
         if (!isCurrent()) return;
         if (stationKey === 'pop') popTrack = null;
-        activeStation = null;
-        triggerStation(stationKey);
+        playbackStatus = 'stopped';
+        audio.stopRadioStatic();
+        signalTextEl.textContent = '这一首听完啦，调走再回来听别的吧';
+      },
+      onClipEnd: () => {
+        if (!isCurrent()) return;
+        playbackStatus = 'stopped';
+        audio.stopRadioStatic();
+        signalTextEl.textContent = '片段结束，调走再回来还能续听哦';
       },
     });
   }
@@ -291,7 +306,7 @@ export function mountRadioTheater({
         state.catMode = 'shocked';
         dialogue.toast(track.wakeLine, { speaker: '困困小猫', voice: 'cat', holdMs: 3200 });
 
-        // 只演出“清醒”反应，调频权留给玩家；录音不会被四秒计时强行截停。
+        // 每次只听一个短片段，停留不续播；下一次调回时再接着听。
       }, 1150);
       return;
     }
@@ -459,6 +474,8 @@ export function mountRadioTheater({
     state.ledColor = 'red';
     state.roomDim = 0;
     state.locked = false;
+    state.petTime = 0;
+    zzzList.length = 0;
 
     finishBarEl.classList.add('hidden');
     knockBtnEl.classList.add('hidden');
@@ -475,6 +492,7 @@ export function mountRadioTheater({
   }
 
   function update(dt) {
+    state.petTime = Math.max(0, state.petTime - dt);
     time += dt;
     state.radioShake = Math.max(0, state.radioShake - dt * 3.5);
     const targetDim = state.catMode === 'asleep' ? 1 : 0;
@@ -716,7 +734,7 @@ export function mountRadioTheater({
     ctx.textAlign = 'center';
     for (const z of zzzList) {
       ctx.globalAlpha = Math.max(0, (z.life / z.maxLife) * 0.88);
-      ctx.fillStyle = '#fff3c4';
+      ctx.fillStyle = z.char === '♥' ? '#f1b4a5' : '#fff3c4';
       ctx.fillText(z.char, z.x, z.y);
     }
     ctx.restore();
@@ -779,7 +797,7 @@ export function mountRadioTheater({
     furGrad.addColorStop(1, '#d8c3a3');
 
     // 圆润小猫耳 + 软粉耳窝
-    const earTwitch = state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
+    const earTwitch = state.petTime > 0 ? Math.sin(state.petTime * 20) * state.petTime * 4 : state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
     ctx.fillStyle = '#d6b48d';
     ctx.beginPath();
     ctx.moveTo(-30, -14);
@@ -1119,7 +1137,7 @@ export function mountRadioTheater({
     if (e.type !== 'pointercancel' && Math.abs(e.clientX - dragStartX) > 3) applyFreqFromPointer(e.clientX, true);
     dragPointerId = null;
     // 触屏在松手时取得播放授权：拖动中未成功起播的录音在此直接重试。
-    if (e.type === 'pointerup' && currentTrack && playbackStatus !== 'playing' && (activeStation === 'pop' || activeStation === 'hype')) {
+    if (e.type === 'pointerup' && currentTrack && ['loading', 'error'].includes(playbackStatus) && (activeStation === 'pop' || activeStation === 'hype')) {
       playStationTrack(currentTrack, activeStation);
     }
   };
@@ -1127,10 +1145,20 @@ export function mountRadioTheater({
   dialTrackEl.addEventListener('pointercancel', endDrag);
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (state.catMode !== 'needKnock') return;
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const px = (e.clientX - rect.left) * width / rect.width;
+    const py = (e.clientY - rect.top) * height / rect.height;
+    if (state.catMode === 'asleep') {
+      const catX = width * (0.05 + 0.56 * 0.46);
+      const catY = height * 0.62 - 65;
+      if (Math.hypot(px - catX, py - catY) < 52 && state.petTime < 0.2) {
+        state.petTime = 1;
+        discoverEgg('cat');
+        for (let i = 0; i < 3; i++) zzzList.push({ x: catX - 18 + i * 18, y: catY - 32, vy: -22 - i * 4, char: '♥', life: 1.8, maxLife: 1.8 });
+      }
+      return;
+    }
+    if (state.catMode !== 'needKnock') return;
     if (
       px >= radioRect.x - 24 &&
       px <= radioRect.x + radioRect.w + 24 &&
@@ -1173,7 +1201,10 @@ export function mountRadioTheater({
   resize();
   updateDialUI();
   rafId = requestAnimationFrame(loop);
-  resetTheater();
+  if (store.isCompleted('radio')) {
+    state.catMode = 'asleep'; state.locked = true; state.signalBad = false;
+    panelEl.classList.add('hidden'); finishBarEl.classList.remove('hidden');
+  } else resetTheater();
 
   return () => {
     destroyed = true;

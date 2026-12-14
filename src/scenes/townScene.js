@@ -10,6 +10,7 @@
 import { audio } from '../core/audio.js';
 import { dialogue } from '../core/dialogue.js';
 import { store } from '../core/storage.js';
+import { discoverEgg } from '../core/eggs.js';
 
 const LANDMARKS = [
   {
@@ -150,10 +151,15 @@ function buildArcPath(from, to, lift = 58) {
 }
 
 export class TownScene {
-  constructor({ canvas, onArriveLandmark }) {
+  constructor({ canvas, onArriveLandmark, onFinaleComplete }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.onArriveLandmark = onArriveLandmark;
+    this.onFinaleComplete = onFinaleComplete;
+    this.meteors = [];
+    this.lastMoonTap = -10;
+    this.moonTapCount = 0;
+    this.snowmanWiggle = 0;
 
     this.width = 390;
     this.height = 720;
@@ -338,9 +344,17 @@ export class TownScene {
     }
   }
 
-  _onPointerUp() {
+  _onPointerUp(e) {
     if (!this.isPointerDown || this.mode !== 'drawing') return;
+    if (e && e.type !== 'pointercancel') this._onPointerMove(e);
     this.isPointerDown = false;
+    if (e?.type === 'pointercancel') {
+      this.mode = 'idle'; this.rawPath = []; this.selectedQueue = []; return;
+    }
+
+    if (this.totalDragDist < 18 && this._tryTownEgg(this.pointerStart)) {
+      this.mode = 'idle'; this.rawPath = []; this.selectedQueue = []; return;
+    }
 
     const hitStart = this.pointerStart ? this._findHitLandmark(this.pointerStart, 10) : null;
 
@@ -483,6 +497,34 @@ export class TownScene {
     );
   }
 
+  _tryTownEgg(pt) {
+    if (!pt) return false;
+    // 月亮画在全屏天空中，需先从地图坐标换回屏幕坐标。
+    const sx = pt.x * this.mapScale + this.mapOffsetX;
+    const sy = pt.y * this.mapScale + this.mapOffsetY;
+    if (Math.hypot(sx - this.viewWidth * 0.82, sy - this.viewHeight * 0.12) < 30) {
+      if (this.time - this.lastMoonTap < 0.45) return true;
+      this.moonTapCount = this.time - this.lastMoonTap < 2 ? this.moonTapCount + 1 : 1;
+      this.lastMoonTap = this.time;
+      const count = this.moonTapCount >= 3 ? 4 : 1;
+      if (count === 4) this.moonTapCount = 0;
+      for (let i = 0; i < count && this.meteors.length < 8; i++) {
+        this.meteors.push({ x: 0.35 + Math.random() * 0.5, y: 0.05 + Math.random() * 0.12, age: -i * 0.16, life: 1.4 });
+      }
+      discoverEgg('moon');
+      audio.playMusicBoxNote(1318.51, 0, 0.4, 0.045);
+      return true;
+    }
+    if (Math.hypot(pt.x - this.width * 0.4, pt.y - (this.height * 0.53 - 5)) < 25) {
+      if (this.snowmanWiggle > 0.6) return true;
+      this.snowmanWiggle = 1;
+      this._spawnSparkles(this.width * 0.4, this.height * 0.53 - 10, 9, '#fff8eb');
+      discoverEgg('snowman');
+      return true;
+    }
+    return false;
+  }
+
   _spawnSparkles(x, y, count = 8, color = '#ffd166') {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -512,6 +554,9 @@ export class TownScene {
 
   _update(dt) {
     this.time += dt;
+    this.snowmanWiggle = Math.max(0, this.snowmanWiggle - dt);
+    for (const meteor of this.meteors) meteor.age += dt;
+    this.meteors = this.meteors.filter(meteor => meteor.age < meteor.life);
     this.plane.propAngle += dt * (this.mode === 'flying' || this.mode === 'finale' ? 38 : 18);
 
     Object.keys(this.landmarkPulse).forEach((k) => {
@@ -735,6 +780,7 @@ export class TownScene {
         this.mode = 'idle';
         this.plane.x = this.plane.homeX;
         this.plane.y = this.plane.homeY;
+        this.onFinaleComplete?.();
       }
     }
   }
@@ -761,6 +807,18 @@ export class TownScene {
     ctx.scale(this.dpr, this.dpr);
 
     this._drawSky(ctx, this.viewWidth, this.viewHeight);
+    for (const meteor of this.meteors) {
+      if (meteor.age < 0) continue;
+      const x = (meteor.x - meteor.age * 0.28) * this.viewWidth;
+      const y = (meteor.y + meteor.age * 0.16) * this.viewHeight;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(Math.PI * meteor.age / meteor.life) * 0.85;
+      const glow = ctx.createLinearGradient(x, y, x + 52, y - 30);
+      glow.addColorStop(0, '#fff3ca'); glow.addColorStop(1, 'rgba(255,224,150,0)');
+      ctx.strokeStyle = glow; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 52, y - 30); ctx.stroke();
+      ctx.restore();
+    }
     ctx.translate(this.mapOffsetX, this.mapOffsetY);
     ctx.scale(this.mapScale, this.mapScale);
     this._drawDioramaIsland(ctx);
@@ -1142,7 +1200,8 @@ export class TownScene {
 
   _drawSnowman(ctx, x, y) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y - Math.sin(this.snowmanWiggle * Math.PI) * 10);
+    ctx.rotate(Math.sin(this.snowmanWiggle * Math.PI * 4) * this.snowmanWiggle * 0.18);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(0, 2, 7.5, 0, Math.PI * 2);
@@ -1154,9 +1213,13 @@ export class TownScene {
     ctx.fillRect(2.5, -2, 2.4, 5.5);
 
     ctx.fillStyle = '#f4a261';
+    ctx.save();
+    ctx.translate(1.5, -7);
+    ctx.rotate(this.snowmanWiggle * 0.6);
     ctx.beginPath();
-    ctx.arc(1.5, -7, 1.3, 0, Math.PI * 2);
+    ctx.moveTo(0, -1.5); ctx.lineTo(6, 1); ctx.lineTo(0, 1.5); ctx.closePath();
     ctx.fill();
+    ctx.restore();
     ctx.restore();
   }
 

@@ -13,14 +13,14 @@ const VOICE_PROFILES = {
   whisper: { baseFreq: 560, range: 110, type: 'sine', duration: 0.042, gain: 0.055 },
 };
 
-// 本地音视频路径清单（电台使用原录音的响度统一版，失败时明确重试）
+// 电台恢复用户原录音，只截取短片段；不使用加工版或合成曲替代。
 export const MEDIA_ASSETS = {
   radioTracks: {
-    love_119: './assets/audio/leveled/love_119.m4a',
-    tokyo_miao: './assets/audio/leveled/tokyo_miao.m4a',
-    zaifeixing: './assets/audio/leveled/zaifeixing.m4a',
-    borrowed_cat: './assets/audio/leveled/borrowed_cat.m4a',
-    montagem_miau: './assets/audio/leveled/montagem_miau.m4a',
+    love_119: './assets/audio/love_119.m4a',
+    tokyo_miao: './assets/audio/tokyo_miao.m4a',
+    zaifeixing: './assets/audio/zaifeixing.m4a',
+    borrowed_cat: './assets/audio/borrowed_cat.m4a',
+    montagem_miau: './assets/audio/montagem_miau.m4a',
     get_a_guitar: './assets/audio/get_a_guitar.mp3',
   },
   windowVideo: './assets/video/window_scene.mp4',
@@ -954,7 +954,7 @@ class AudioEngine {
   }
 
   /** 在调频手势中立即调用 play，避免等待 canplay 后丢失播放授权。 */
-  playRadioRecording(url, { onEnded, onError, onPlaying, onWaiting, recordingOnly = false } = {}) {
+  playRadioRecording(url, { onEnded, onClipEnd, onError, onPlaying, onWaiting, recordingOnly = false, maxPlayMs = 5000 } = {}) {
     this.stopExternalAudio();
     this.setRecordingOnly(recordingOnly);
     let el = this.radioAudioCache.get(url);
@@ -974,6 +974,15 @@ class AudioEngine {
       let cancelled = false;
       let settled = false;
       let waitTimer = null;
+      let clipTimer = null;
+      let fadeTimer = null;
+      let fadeFrame = null;
+      let clipStart = offset;
+      const clearClipTimers = () => {
+        clearTimeout(clipTimer); clearTimeout(fadeTimer);
+        if (fadeFrame !== null) cancelAnimationFrame(fadeFrame);
+        clipTimer = null; fadeTimer = null; fadeFrame = null;
+      };
       const listeners = [];
       const listen = (name, fn) => { el.addEventListener(name, fn); listeners.push([name, fn]); };
       const current = () => !cancelled && this.activeHtmlAudio === el;
@@ -981,6 +990,7 @@ class AudioEngine {
       const cancel = () => {
         cancelled = true;
         clearTimeout(waitTimer);
+        clearClipTimers();
         for (const [name, fn] of listeners) el.removeEventListener(name, fn);
         el.pause();
         finish({ source: 'cancelled' });
@@ -994,26 +1004,56 @@ class AudioEngine {
       };
       const waiting = () => {
         if (!current()) return;
+        clearClipTimers();
         clearTimeout(waitTimer);
         onWaiting?.();
         // 给慢网加载时间，超时明确重试，绝不冒充原曲播放合成音。
         waitTimer = setTimeout(fail, 12000);
       };
+      const finishClip = () => {
+        if (!current()) return;
+        const reachedEnd = el.ended || (Number.isFinite(el.duration) && el.currentTime >= el.duration);
+        this.stopExternalAudio();
+        if (reachedEnd) onEnded?.();
+        else onClipEnd?.();
+      };
       const playing = () => {
         if (!current()) return;
         clearTimeout(waitTimer);
+        if (clipTimer === null) {
+          const remaining = Math.max(0, maxPlayMs - Math.max(0, el.currentTime - clipStart) * 1000);
+          el.volume = 0.84;
+          const fadeMs = Math.min(650, remaining / 2);
+          fadeTimer = setTimeout(() => {
+            if (!current()) return;
+            const start = performance.now();
+            const fade = now => {
+              if (!current()) return;
+              const progress = Math.min(1, Math.max(0, (now - start) / Math.max(1, fadeMs)));
+              el.volume = 0.84 * (1 - progress);
+              if (progress < 1) fadeFrame = requestAnimationFrame(fade);
+            };
+            fadeFrame = requestAnimationFrame(fade);
+          }, Math.max(0, remaining - fadeMs));
+          clipTimer = setTimeout(finishClip, remaining);
+        }
         finish({ source: 'local-file', audio: el });
         onPlaying?.();
       };
       const seek = () => {
         if (!current()) return;
         const position = Number.isFinite(el.duration) && offset >= el.duration ? 0 : offset;
-        try { el.currentTime = position; el.resumeApplied = true; } catch { /* loadedmetadata will retry */ }
+        try { el.currentTime = position; clipStart = position; el.resumeApplied = true; } catch { /* loadedmetadata will retry */ }
       };
       listen('loadedmetadata', seek);
       listen('playing', playing);
       listen('waiting', waiting);
       listen('stalled', waiting);
+      listen('timeupdate', () => {
+        if (current() && el.currentTime - clipStart >= maxPlayMs / 1000) {
+          finishClip();
+        }
+      });
       listen('error', fail);
       listen('ended', () => {
         if (!current()) return;

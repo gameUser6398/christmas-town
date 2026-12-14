@@ -32,7 +32,7 @@
         <button id="btn-audio-toggle" class="hud-icon-btn" type="button" aria-label="开关音效" title="开关音效">
           🔊
         </button>
-        <button id="btn-reset-menu" class="hud-icon-btn" type="button" aria-label="进度与测试菜单" title="进度与测试菜单">
+        <button id="btn-reset-menu" class="hud-icon-btn" type="button" aria-label="设置与小镇秘密" title="设置与小镇秘密">
           ⚙️
         </button>
       </div>
@@ -147,11 +147,13 @@
     <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>小镇手账与调试</h2>
+          <h2>小镇设置</h2>
           <button id="btn-close-modal" class="modal-close" type="button" aria-label="关闭">✕</button>
         </div>
         <div class="modal-body">
           <div class="status-grid" id="modal-status-grid"></div>
+          <div class="modal-section-title">雪夜里的小秘密</div>
+          <div id="egg-list" aria-live="polite"></div>
           <div class="modal-section-title">转场演出预览</div>
           <div class="modal-btn-row">
             <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-tree" type="button">🎄 圣诞树剪影</button>

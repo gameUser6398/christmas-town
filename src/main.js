@@ -6,6 +6,7 @@ import { audio } from './core/audio.js';
 import { dialogue } from './core/dialogue.js';
 import { store, THEATER_META, THEATER_ORDER } from './core/storage.js';
 import { transitions } from './core/transitions.js';
+import { eggListMarkup } from './core/eggs.js';
 import { TownScene } from './scenes/townScene.js';
 import { mountDrumTheater } from './scenes/drumTheater.js';
 import { mountRadioTheater } from './scenes/radioTheater.js';
@@ -36,6 +37,7 @@ const dom = {
   settingsModal: document.getElementById('settings-modal'),
   btnCloseModal: document.getElementById('btn-close-modal'),
   modalStatusGrid: document.getElementById('modal-status-grid'),
+  eggList: document.getElementById('egg-list'),
   btnTriggerFinale: document.getElementById('btn-trigger-finale'),
   btnResetProgress: document.getElementById('btn-reset-progress'),
 };
@@ -56,6 +58,12 @@ const townScene = new TownScene({
     pendingQueue = Array.isArray(info.remainingQueue) ? info.remainingQueue.slice() : [];
     enterTheaterFromTown(theaterId, info.nx * 100, info.ny * 100);
   },
+  onFinaleComplete: () => {
+    if (!store.isAllCompleted()) return;
+    store.markGrandFinaleShown();
+    updateProgressUI();
+    dialogue.toast('今晚的派送完成啦！小镇还有 5 个小秘密，点右上角的 ⚙️ 设置，就能看到它们的名字。', { speaker: '柴犬机长', voice: 'shiba', holdMs: 5500 });
+  },
 });
 
 // 订阅进度变化，实时更新 HUD 与弹窗手账
@@ -75,7 +83,7 @@ function updateProgressUI() {
   dom.hudProgressText.textContent = `${count} / ${THEATER_ORDER.length}`;
 
   if (count === THEATER_ORDER.length) {
-    dom.townHintText.textContent = '4 个圣诞角落已全部点亮！仍可随时画圈特技飞行或重访小屋';
+    dom.townHintText.textContent = store.getState().grandFinaleShown ? '今晚的派送完成啦，继续逛逛吧\n（右上角 ⚙️ 设置里藏着 5 个彩蛋的名字）' : '4 个圣诞角落已全部点亮！回到小镇观看机长的收尾飞行';
   } else {
     dom.townHintText.textContent = '一笔画航线串联小屋，或直接轻点小屋起飞\n（夜空画圈有特技）';
   }
@@ -90,6 +98,7 @@ function updateProgressUI() {
       </div>
     `;
   }).join('');
+  dom.eggList.innerHTML = eggListMarkup(store.getState());
 }
 
 function hideRouteResumeBar() {
@@ -199,7 +208,6 @@ async function returnToTown() {
 
   // 若 4 个角落首次全部点亮，触发柴犬机长星空拉横幅大结局彩蛋
   if (store.isAllCompleted() && !store.getState().grandFinaleShown) {
-    store.markGrandFinaleShown();
     pendingQueue = [];
     hideRouteResumeBar();
     townScene.playGrandFinaleBanner();

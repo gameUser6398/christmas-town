@@ -9,6 +9,9 @@
 import { audio } from '../core/audio.js';
 import { dialogue } from '../core/dialogue.js';
 import { store, THEATER_META } from '../core/storage.js';
+import { discoverEgg } from '../core/eggs.js';
+
+const SECRET_ORNAMENT = { id: 'scarf_ball', emoji: '🧣', name: '围巾雪球', color: '#e9b985' };
 
 const BASKET_ORNAMENTS = [
   { id: 'bell', emoji: '🔔', name: '小铃铛', color: '#ffd166' },
@@ -277,7 +280,8 @@ export function mountTreeTheater({
   }
 
   function renderBasket() {
-    basketGridEl.innerHTML = BASKET_ORNAMENTS.map((item) => {
+    const basket = store.getState().unlockedOrnaments.includes('scarf_ball') ? [...BASKET_ORNAMENTS, SECRET_ORNAMENT] : BASKET_ORNAMENTS;
+    basketGridEl.innerHTML = basket.map((item) => {
       const active = selectedOrnament && selectedOrnament.id === item.id;
       return `
         <button class="basket-item ${active ? 'selected' : ''}" data-ornament-id="${item.id}" type="button">
@@ -293,7 +297,7 @@ export function mountTreeTheater({
         audio.unlock();
         audio.playTap();
         const id = btn.getAttribute('data-ornament-id');
-        const found = BASKET_ORNAMENTS.find((o) => o.id === id) || BASKET_ORNAMENTS[0];
+        const found = basket.find((o) => o.id === id) || BASKET_ORNAMENTS[0];
         selectedOrnament = found;
         draggingOrnament = found;
         dragPos = clientToCanvas(e.clientX, e.clientY);
@@ -422,7 +426,13 @@ export function mountTreeTheater({
     ctx.lineTo(0, -8);
     ctx.stroke();
 
-    if (kind === 'bell') {
+    if (kind === 'scarf_ball') {
+      ctx.fillStyle = '#fff8e9'; ctx.beginPath(); ctx.arc(0, 1, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ba5c48'; ctx.beginPath(); ctx.roundRect(-10, 1, 20, 5, 2); ctx.fill();
+      ctx.fillRect(3, 4, 5, 9);
+      ctx.strokeStyle = '#f1c58c'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(4, 4); ctx.lineTo(4, 12); ctx.moveTo(7, 4); ctx.lineTo(7, 12); ctx.stroke();
+    } else if (kind === 'bell') {
       ctx.fillStyle = '#eab854';
       ctx.beginPath();
       ctx.moveTo(-9, 6);
@@ -920,6 +930,20 @@ export function mountTreeTheater({
     const pt = clientToCanvas(e.clientX, e.clientY);
     const px = pt.x;
     const py = pt.y;
+
+    const geo = getTreeGeo();
+    const bearX = Math.min(width - 44, geo.cx + geo.halfBaseW + 18);
+    const bearY = geo.bottomY + 17;
+    if (Math.abs(px - bearX) < 32 && Math.abs(py - bearY) < 38) {
+      clearTimeout(guideTimer);
+      if (!treeLit) { explainNextStep(); return; }
+      const first = discoverEgg('bear');
+      selectedOrnament = SECRET_ORNAMENT;
+      finishBarEl.classList.add('hidden'); basketPanelEl.classList.remove('hidden');
+      renderBasket(); spawnSparkles(bearX - 15, bearY, 10, '#ffe0a1');
+      bearGuide(first ? '嘘，这是我的私藏围巾雪球，送给你啦！已经帮你选好，点一下树枝就能挂上去。' : '围巾雪球一直在装饰筐里哦，再选一个喜欢的位置挂上吧！');
+      return;
+    }
 
     // 1. 点击已解锁的纪念挂件或火漆贺卡
     const souvenirs = getUnlockedSouvenirs();
