@@ -39,13 +39,19 @@ const SOUVENIR_HOOKS = [
     relY: 0.54,
   },
   {
+    ornamentId: 'tree_star', emoji: '⭐', title: '小白熊送的树顶星',
+    source: '来自 许愿圣诞树',
+    blessing: '今年的小快乐和好心情，都先帮你挂在树上存起来啦～',
+    relX: -0.45, relY: 0.32,
+  },
+  {
     ornamentId: 'plane',
     emoji: '✈️',
     title: '柴犬机长送的祝福',
     source: '来自 圣诞夜加班航班',
     blessing: 'Merry Christmas! 今晚加班派送圆满完成～祝你下一趟旅程一路晴天，永远顺风～',
-    relX: 0.04,
-    relY: 0.32,
+    relX: 0.45,
+    relY: 0.24,
   },
   {
     ornamentId: 'wax_card',
@@ -84,6 +90,10 @@ export function mountTreeTheater({
         <div class="basket-header">
           <span class="basket-title">🧺 圣诞装饰筐</span>
           <button class="basket-undo-btn hidden" id="btn-undo-ornament" type="button">↩ 撤下刚挂的</button>
+        </div>
+        <div class="tree-edit-navigation" id="tree-edit-navigation">
+          ${nextMeta ? `<button class="btn-clay btn-clay-gold btn-sm" id="tree-edit-next" type="button">下一站：${nextMeta.shortName}</button>` : ''}
+          <button class="btn-clay btn-clay-cream btn-sm" id="tree-edit-back" type="button">回小镇</button>
         </div>
         <div class="basket-grid" id="basket-grid"></div>
         <button class="btn-clay btn-clay-gold tree-light-btn hidden" id="btn-hold-star" type="button">
@@ -989,11 +999,18 @@ export function mountTreeTheater({
     onReturnTown?.();
   });
 
+  container.querySelector('#tree-edit-next')?.addEventListener('click', () => onGoNextStop?.(nextStopId));
+  container.querySelector('#tree-edit-back')?.addEventListener('click', () => onReturnTown?.());
+
   const onResize = () => resize();
   window.addEventListener('resize', onResize);
 
   resize();
   renderBasket();
+  if (treeLit) {
+    basketPanelEl.classList.add('hidden');
+    finishBarEl.classList.remove('hidden');
+  }
   rafId = requestAnimationFrame(loop);
 
   return () => {

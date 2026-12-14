@@ -462,7 +462,9 @@ export class TownScene {
     audio.playGrandFinaleJingle();
     this.finale = {
       elapsed: 0,
-      duration: 6.4,
+      duration: 9.0,
+      fireworks: [],
+      nextBurst: 0.8,
       bannerText: 'Merry Christmas! 今晚加班派送圆满完成～祝你下一趟旅程一路晴天，永远顺风～',
     };
 
@@ -681,9 +683,28 @@ export class TownScene {
     if (this.mode === 'finale' && this.finale) {
       this.finale.elapsed += dt;
       const p = Math.min(1, this.finale.elapsed / this.finale.duration);
-      this.plane.x = lerp(-60, this.width + 290, p);
-      this.plane.y = this.height * 0.23 - Math.sin(p * Math.PI) * 52;
-      this.plane.angle = -0.14 * Math.cos(p * Math.PI);
+      // 进场、近景停留、离场，给横幅和烟花留出观看时间。
+      const arrive = Math.min(1, p / 0.2);
+      const depart = Math.max(0, (p - 0.82) / 0.18);
+      this.plane.x = lerp(-90, this.width * 0.54, 1 - (1 - arrive) ** 3) + depart ** 2 * this.width;
+      this.plane.y = this.height * 0.26 + Math.sin(this.finale.elapsed * 2) * 5;
+      this.plane.angle = -0.06;
+      if (this.finale.elapsed >= this.finale.nextBurst && p < 0.82) {
+        this.finale.nextBurst += 0.85;
+        const x = this.width * (0.15 + Math.random() * 0.7);
+        const y = this.height * (0.12 + Math.random() * 0.34);
+        const color = ['#ffd166', '#ff9bb4', '#b9e8dd'][Math.floor(Math.random() * 3)];
+        for (let i = 0; i < 28; i++) {
+          const a = i / 28 * Math.PI * 2;
+          const speed = 42 + Math.random() * 45;
+          this.finale.fireworks.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 1.5, color });
+        }
+        audio.playOrnamentHang();
+      }
+      for (const f of this.finale.fireworks) {
+        f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 25 * dt; f.life -= dt;
+      }
+      this.finale.fireworks = this.finale.fireworks.filter((f) => f.life > 0);
       this.plane.roll = 0;
 
       if (Math.random() < 0.7) {
@@ -735,6 +756,18 @@ export class TownScene {
     this._drawFlightPath(ctx);
     this._drawTrailStars(ctx);
     this._drawParachute(ctx);
+    if (this.mode === 'finale' && this.finale) {
+      ctx.fillStyle = 'rgba(10, 20, 39, 0.58)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      for (const f of this.finale.fireworks) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, f.life);
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * 0.08, f.y - f.vy * 0.08); ctx.stroke();
+        ctx.restore();
+      }
+    }
     this._drawPlane(ctx);
     this._drawFinaleBanner(ctx);
     this._drawSparkles(ctx);
@@ -1593,6 +1626,7 @@ export class TownScene {
     ctx.save();
     ctx.translate(this.plane.x, this.plane.y);
     ctx.rotate(this.plane.angle);
+    if (this.mode === 'finale') ctx.scale(2.25, 2.25);
 
     const rollScaleY = Math.cos(this.plane.roll);
     ctx.scale(1, Math.abs(rollScaleY) < 0.18 ? 0.18 : rollScaleY);
@@ -1675,36 +1709,32 @@ export class TownScene {
 
   _drawFinaleBanner(ctx) {
     if (this.mode !== 'finale' || !this.finale) return;
-    const x = this.plane.x - 28;
-    const y = this.plane.y;
-    const bannerW = 248;
-    const bannerH = 34;
-
+    const bannerW = Math.min(330, this.width - 36);
+    const x = this.width / 2;
+    const y = this.height * 0.47;
+    const wave = Math.sin(this.time * 3) * 2;
     ctx.save();
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#e5c687';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 16, y);
+    ctx.moveTo(this.plane.x - 20, this.plane.y + 15);
+    ctx.lineTo(x - bannerW / 2 + 14, y);
+    ctx.moveTo(this.plane.x + 20, this.plane.y + 15);
+    ctx.lineTo(x + bannerW / 2 - 14, y);
     ctx.stroke();
-
-    const wave = Math.sin(this.time * 6) * 2.5;
-    ctx.fillStyle = '#fffdf7';
+    ctx.fillStyle = '#fff8e9';
     ctx.strokeStyle = '#d94f4f';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(x - 16 - bannerW, y - bannerH / 2 + wave, bannerW, bannerH, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#4a3525';
-    ctx.font = '800 12px "PingFang SC", system-ui, sans-serif';
+    ctx.roundRect(x - bannerW / 2, y + wave, bannerW, 86, 14);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#943e3e';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('✨ Merry Christmas! 今晚加班派送圆满完成 ✨', x - 16 - bannerW / 2, y + wave);
-
-    this._drawStar(ctx, x - 16 - bannerW - 4, y - 14 + wave, 6, '#ffd166', '#ffffff');
-    this._drawStar(ctx, x - 16, y + 14 + wave, 6, '#ffd166', '#ffffff');
+    ctx.font = 'bold 25px Georgia, serif';
+    ctx.fillText('Merry Christmas!', x, y + wave + 34);
+    ctx.font = '13px "PingFang SC", sans-serif';
+    ctx.fillStyle = '#5a4934';
+    ctx.fillText('四个角落都亮啦，今晚的派送圆满完成', x, y + wave + 60);
     ctx.restore();
   }
 

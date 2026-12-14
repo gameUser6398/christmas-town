@@ -124,7 +124,8 @@ export function mountWindowTheater({
   let isWiping = false;
   let lastWipePt = null;
   let envelopeAutoTimer = null;
-  let deerProgress = 0.08;
+  let deerProgress = 0.18;
+  let deerTime = 0;
   let letterOnSill = false;
   let letterGlowT = 0;
 
@@ -244,6 +245,7 @@ export function mountWindowTheater({
     stage = 'view';
     isWiping = false;
     deerProgress = 0.18;
+    deerTime = 0;
     letterOnSill = false;
     letterGlowT = 0;
     frostCanvas.classList.add('dissolved');
@@ -312,7 +314,8 @@ export function mountWindowTheater({
       envelopeAutoTimer = null;
     }
     stage = 'frost';
-    deerProgress = 0.08;
+    deerProgress = 0.18;
+    deerTime = 0;
     letterOnSill = false;
     letterGlowT = 0;
     clearedCells.fill(0);
@@ -440,8 +443,8 @@ export function mountWindowTheater({
   }
 
   function drawWalkingReindeer(x, y) {
-    const stride = Math.sin(time * 5.2);
-    const bob = Math.abs(Math.sin(time * 5.2)) * 2.5;
+    const stride = Math.sin(deerTime * 5.2);
+    const bob = Math.abs(Math.sin(deerTime * 5.2)) * 2.5;
     bgCtx.save();
     bgCtx.translate(x, y - bob);
 
@@ -763,8 +766,11 @@ export function mountWindowTheater({
     time += dt;
 
     // 窗外小鹿缓缓走过雪坡
-    deerProgress += dt * 0.085;
-    if (deerProgress > 1.08) deerProgress = -0.08;
+    if (stage !== 'frost') {
+      deerTime += dt;
+      deerProgress += dt * 0.085;
+      if (deerProgress > 1.08) deerProgress = -0.08;
+    }
     if (letterOnSill) letterGlowT += dt;
 
     for (const f of snow) {

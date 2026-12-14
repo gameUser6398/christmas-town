@@ -35,6 +35,8 @@ class AudioEngine {
     this.planeNodes = null;
     this.radioStaticNodes = null;
     this.activeHtmlAudio = null;
+    this.clipOffsets = new Map();
+    this.cancelPendingAudio = null;
     this.scheduledTimers = [];
   }
 
@@ -932,7 +934,7 @@ class AudioEngine {
    * 通用本地音频短片段加载 + 合成兜底
    * - 支持从指定 startSec 起播，精准截取高辨识度 4.6~5.2s 片段并做柔和淡入淡出
    */
-  async playExternalWithFallback(url, fallbackSynthFn, { startSec = 0, maxPlayMs = 5000 } = {}) {
+  async playExternalWithFallback(url, fallbackSynthFn, { startSec = 0, maxPlayMs = 5000, continuePlayback = false } = {}) {
     this.stopExternalAudio();
     if (this.muted) return { source: 'muted' };
 
@@ -942,58 +944,57 @@ class AudioEngine {
       audioEl.preload = 'auto';
       audioEl.muted = this.muted;
       audioEl.volume = 0.02;
-
+      let cancelled = false;
+      let started = false;
       let settled = false;
-      const triggerFallback = () => {
+      const finish = (result) => {
         if (settled) return;
         settled = true;
-        if (typeof fallbackSynthFn === 'function') {
-          fallbackSynthFn(this);
-        }
-        resolve({ source: 'synth-fallback' });
+        resolve(result);
       };
-
-      const timeout = setTimeout(triggerFallback, 900);
-
-      const startClip = () => {
-        if (settled) return;
+      const cancel = (source = 'cancelled') => {
+        cancelled = true;
         clearTimeout(timeout);
-        settled = true;
-        this.activeHtmlAudio = audioEl;
-
-        try {
-          if (startSec > 0 && Number.isFinite(audioEl.duration) && startSec < audioEl.duration - 2) {
-            audioEl.currentTime = startSec;
-          }
-        } catch {
-          // ignore seek errors on early metadata
-        }
-
-        audioEl
-          .play()
-          .then(() => {
-            this._fadeInHtmlAudio(audioEl, 0.84, 180);
-            this._addTimer(() => {
-              if (this.activeHtmlAudio === audioEl) {
-                this._fadeOutHtmlAudio(audioEl, 650);
-              }
-            }, Math.max(1400, maxPlayMs - 650));
-          })
-          .catch(triggerFallback);
-
-        resolve({ source: 'local-file', audio: audioEl });
+        audioEl.pause();
+        finish({ source });
       };
+      const fallback = () => {
+        if (cancelled) return;
+        cancel('synth-fallback');
+        if (this.activeHtmlAudio === audioEl) this.activeHtmlAudio = null;
+        if (this.cancelPendingAudio === cancel) this.cancelPendingAudio = null;
+        if (typeof fallbackSynthFn === 'function') fallbackSynthFn(this);
+      };
+      const timeout = setTimeout(fallback, 1500);
+      this.cancelPendingAudio = cancel;
 
+      const startClip = async () => {
+        if (cancelled || started) return;
+        started = true;
+        clearTimeout(timeout);
+        const duration = audioEl.duration;
+        let offset = continuePlayback ? (this.clipOffsets.get(url) || startSec) : startSec;
+        if (!Number.isFinite(duration) || offset >= duration - 0.5) offset = 0;
+        try { audioEl.currentTime = offset; } catch { offset = 0; }
+        audioEl.clipKey = continuePlayback ? url : null;
+        this.activeHtmlAudio = audioEl;
+        try {
+          await audioEl.play();
+          if (cancelled || this.activeHtmlAudio !== audioEl) return;
+          this._fadeInHtmlAudio(audioEl, 0.84, 180);
+          const remainingMs = Number.isFinite(duration) ? (duration - offset) * 1000 : maxPlayMs;
+          const clipMs = Math.min(maxPlayMs, remainingMs);
+          this._addTimer(() => {
+            if (this.activeHtmlAudio === audioEl) this._fadeOutHtmlAudio(audioEl, Math.min(650, clipMs / 2));
+          }, Math.max(0, clipMs - Math.min(650, clipMs / 2)));
+          finish({ source: 'local-file', audio: audioEl });
+        } catch { fallback(); }
+      };
       audioEl.addEventListener('canplay', startClip, { once: true });
-      audioEl.addEventListener(
-        'error',
-        () => {
-          clearTimeout(timeout);
-          triggerFallback();
-        },
-        { once: true }
-      );
-
+      audioEl.addEventListener('error', fallback, { once: true });
+      audioEl.addEventListener('ended', () => {
+        if (this.activeHtmlAudio === audioEl) this.stopExternalAudio();
+      }, { once: true });
       audioEl.load();
     });
   }
@@ -1026,6 +1027,15 @@ class AudioEngine {
   }
 
   stopExternalAudio() {
+    if (this.activeHtmlAudio?.clipKey) {
+      const el = this.activeHtmlAudio;
+      const next = el.ended || el.currentTime >= el.duration - 0.5 ? 0 : el.currentTime;
+      this.clipOffsets.set(el.clipKey, next);
+    }
+    if (this.cancelPendingAudio) {
+      this.cancelPendingAudio();
+      this.cancelPendingAudio = null;
+    }
     if (this.activeHtmlAudio) {
       try {
         this.activeHtmlAudio.pause();

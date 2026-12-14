@@ -123,7 +123,7 @@ export function mountRadioTheater({
           <div class="radio-needle" id="radio-needle"></div>
         </div>
 
-        <p class="radio-tip" id="radio-tip">左右滑动指针帮小猫调到 12.25 MHz<br />（路过别的台也很好玩哦）</p>
+        <p class="radio-tip" id="radio-tip">按住调频条左右拖动，帮小猫调到 12.25 MHz<br />（往回调还能续听歌曲哦）</p>
         <button class="btn-clay btn-clay-gold radio-knock-btn hidden" id="btn-knock-radio" type="button">
           📻 拍拍收音机顶修好信号（0 / 2）
         </button>
@@ -173,6 +173,9 @@ export function mountRadioTheater({
   let currentFreq = 9.2;
   let activeStation = null;
   let isDragging = false;
+  let dragPointerId = null;
+  let dragStartX = 0;
+  let dragStartFreq = 9.2;
   let stationTimer = null;
   let knockCount = 0;
   let radioRect = { x: 0, y: 0, w: 0, h: 0 };
@@ -255,6 +258,7 @@ export function mountRadioTheater({
       audio.playExternalWithFallback(track.url, track.synth, {
         startSec: track.startSec,
         maxPlayMs: track.maxPlayMs,
+        continuePlayback: true,
       });
 
       dialogue.toast(praise, { speaker: '困困小猫', voice: 'cat', holdMs: 1100 });
@@ -292,6 +296,7 @@ export function mountRadioTheater({
       audio.playExternalWithFallback(track.url, track.synth, {
         startSec: track.startSec,
         maxPlayMs: track.maxPlayMs,
+        continuePlayback: true,
       });
       dialogue.toast(track.line, { speaker: '困困小猫', voice: 'cat', holdMs: 3400 });
       return;
@@ -305,28 +310,24 @@ export function mountRadioTheater({
       updateDialUI();
 
       if (state.signalBad) {
-        audio.playSilentNightMusicBox({
-          glitchAtSec: 2.0,
-          onGlitch: () => {
-            if (destroyed || activeStation !== 'target') return;
-            state.catMode = 'needKnock';
-            state.ledColor = 'red';
-            state.radioShake = 0.85;
-            audio.setRadioStaticLevel(0.055);
-            signalTextEl.textContent = '信号接触不良！';
-            tipEl.textContent = '点拍画面里的收音机或下方按钮，连拍 2 下修好信号';
-            knockCount = 0;
-            knockBtnEl.textContent = '📻 拍拍收音机顶修好信号（0 / 2）';
-            knockBtnEl.classList.remove('hidden');
-            updateDialUI();
-
-            dialogue.toast('信号不太好啦！帮我拍拍收音机顶！（连点 2 下收音机）', {
-              speaker: '困困小猫',
-              voice: 'cat',
-              holdMs: 3600,
-            });
-          },
-        });
+        audio.playSilentNightMusicBox({ glitchAtSec: 2.0 });
+        // 剧情计时独立于音频：静音、音频不可用时也能修理并通关。
+        stationTimer = setTimeout(() => {
+          if (destroyed || activeStation !== 'target') return;
+          state.catMode = 'needKnock';
+          state.ledColor = 'red';
+          state.radioShake = 0.85;
+          audio.setRadioStaticLevel(0.055);
+          signalTextEl.textContent = '信号接触不良！';
+          tipEl.textContent = '点拍画面里的收音机或下方按钮，拍 2 下修好信号';
+          knockCount = 0;
+          knockBtnEl.textContent = '📻 拍拍收音机顶修好信号（0 / 2）';
+          knockBtnEl.classList.remove('hidden');
+          updateDialUI();
+          dialogue.toast('信号不太好啦！帮我拍拍收音机顶！', {
+            speaker: '困困小猫', voice: 'cat', holdMs: 3600,
+          });
+        }, 2000);
       }
     }
   }
@@ -394,7 +395,7 @@ export function mountRadioTheater({
   function applyFreqFromPointer(clientX, shouldSnap = false) {
     if (state.locked || state.catMode === 'needKnock') return;
     const rect = dialTrackEl.getBoundingClientRect();
-    const rawPct = ((clientX - rect.left - 14) / Math.max(1, rect.width - 28)) * 100;
+    const rawPct = freqToPercent(dragStartFreq) + ((clientX - dragStartX) / Math.max(1, rect.width - 28)) * 100;
     const pct = Math.max(0, Math.min(100, rawPct));
     let nextFreq = percentToFreq(pct);
 
@@ -452,7 +453,7 @@ export function mountRadioTheater({
     knockBtnEl.classList.add('hidden');
     panelEl.classList.remove('hidden');
     signalTextEl.textContent = '滋滋调频中…';
-    tipEl.innerHTML = '左右滑动指针帮小猫调到 12.25 MHz<br />（路过别的台也很好玩哦）';
+    tipEl.innerHTML = '按住调频条左右拖动，帮小猫调到 12.25 MHz<br />（往回调还能续听歌曲哦）';
     updateDialUI();
 
     dialogue.toast('呜咪…手太短够不准旋钮，帮我调到 12.25 MHz 听平安夜吧…', {
@@ -1088,20 +1089,24 @@ export function mountRadioTheater({
   dialTrackEl.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     audio.unlock();
+    if (isDragging || state.locked || state.catMode === 'needKnock') return;
     isDragging = true;
+    dragPointerId = e.pointerId;
+    dragStartX = e.clientX;
+    dragStartFreq = currentFreq;
     dialTrackEl.setPointerCapture?.(e.pointerId);
-    applyFreqFromPointer(e.clientX, false);
   });
 
   dialTrackEl.addEventListener('pointermove', (e) => {
-    if (!isDragging) return;
+    if (!isDragging || e.pointerId !== dragPointerId) return;
     applyFreqFromPointer(e.clientX, false);
   });
 
   const endDrag = (e) => {
-    if (!isDragging) return;
+    if (!isDragging || e.pointerId !== dragPointerId) return;
     isDragging = false;
-    applyFreqFromPointer(e.clientX, true);
+    if (e.type !== 'pointercancel' && Math.abs(e.clientX - dragStartX) > 3) applyFreqFromPointer(e.clientX, true);
+    dragPointerId = null;
   };
   dialTrackEl.addEventListener('pointerup', endDrag);
   dialTrackEl.addEventListener('pointercancel', endDrag);

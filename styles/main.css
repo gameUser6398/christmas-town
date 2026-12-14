@@ -1612,3 +1612,5 @@ body {
 .hidden {
   display: none !important;
 }
+
+.tree-edit-navigation { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }

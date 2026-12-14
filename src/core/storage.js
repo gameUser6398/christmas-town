@@ -33,8 +33,8 @@ export const THEATER_META = {
     name: '许愿圣诞树',
     shortName: '许愿圣诞树',
     icon: '🎄',
-    ornamentId: 'plane',
-    ornamentName: '柴犬机长送的祝福',
+    ornamentId: 'tree_star',
+    ornamentName: '小白熊送的树顶星',
     stageLabel: '已上线',
     irisShape: 'tree',
   },
@@ -82,13 +82,17 @@ class ProgressStore {
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       const base = createDefaultState();
-      return {
+      const loaded = {
         ...base,
         ...parsed,
         completed: { ...base.completed, ...(parsed.completed || {}) },
         unlockedOrnaments: Array.isArray(parsed.unlockedOrnaments) ? parsed.unlockedOrnaments : [],
         treePlacements: Array.isArray(parsed.treePlacements) ? parsed.treePlacements : [],
       };
+      loaded.unlockedOrnaments = loaded.unlockedOrnaments.filter((id) => id !== 'plane');
+      if (loaded.completed.tree && !loaded.unlockedOrnaments.includes('tree_star')) loaded.unlockedOrnaments.push('tree_star');
+      if (THEATER_ORDER.every((id) => loaded.completed[id])) loaded.unlockedOrnaments.push('plane');
+      return loaded;
     } catch {
       return createDefaultState();
     }
@@ -132,6 +136,9 @@ class ProgressStore {
     const ornamentId = THEATER_META[theaterId].ornamentId;
     if (ornamentId && !this.state.unlockedOrnaments.includes(ornamentId)) {
       this.state.unlockedOrnaments.push(ornamentId);
+    }
+    if (this.isAllCompleted() && !this.state.unlockedOrnaments.includes('plane')) {
+      this.state.unlockedOrnaments.push('plane');
     }
     if (theaterId === 'window') {
       this.state.cardUnlocked = true;
