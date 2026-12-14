@@ -461,7 +461,10 @@ export function mountDrumTheater({
     if (anim.paperPlane && anim.paperPlane.progress <= 1.1) {
       const p = anim.paperPlane.progress;
       const px = -40 + (width + 90) * p;
-      const py = height * 0.21 - Math.sin(p * Math.PI) * 34;
+      const wave = p * Math.PI * 4;
+      const py = height * 0.21 - Math.sin(p * Math.PI) * 28 + Math.sin(wave) * 14;
+      const slope = (-Math.cos(p * Math.PI) * Math.PI * 28 + Math.cos(wave) * Math.PI * 4 * 14) / (width + 90);
+      const pitch = Math.atan(slope);
 
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 224, 148, 0.55)';
@@ -478,7 +481,8 @@ export function mountDrumTheater({
       ctx.fillText('♫', px - 62, py + 4);
 
       ctx.translate(px, py);
-      ctx.rotate(-0.14);
+      ctx.rotate(pitch);
+      ctx.setLineDash([]);
       ctx.fillStyle = '#fffdf7';
       ctx.beginPath();
       ctx.moveTo(16, 0);

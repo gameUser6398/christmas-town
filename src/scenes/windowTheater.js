@@ -19,7 +19,7 @@ export function mountWindowTheater({
 
   container.innerHTML = `
     <div class="theater-stage window-theater" id="window-stage">
-      <div class="theater-title-ribbon">✦ 冬日来信 · 起雾的圣诞窗 ✦</div>
+      <div class="theater-title-ribbon">✦ 冬日邮递员 · 起雾的圣诞窗 ✦</div>
 
       <!-- 窗外风景层：动态画布兜底 + 本地视频层 -->
       <canvas class="theater-canvas" id="window-bg-canvas"></canvas>

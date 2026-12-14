@@ -93,3 +93,16 @@ test('结局近景停留期间生成烟花，结束后恢复可探索状态',()=
  assert.equal(town.mode,'finale');assert.ok(town.finale.fireworks.length>0);assert.ok(Math.abs(town.plane.x-390*0.54)<1);
  town._render();for(let i=0;i<120;i++)town._update(0.05);assert.equal(town.mode,'idle');assert.equal(town.finale,null);
 });
+
+test('飞行虚线固定原位，不随时间滚动；仅飞过的段落原地淡出',()=>{
+ const h=harness('src/scenes/townScene.js','TownScene');const town=new h.api.TownScene({canvas:h.container});
+ town.mode='flying';town.flight={points:[{x:0,y:0},{x:6,y:0},{x:12,y:0},{x:18,y:0}],cursor:1};
+ function capture(){
+  const strokes=[];let from,to,dash;
+  const ctx={save(){},restore(){},beginPath(){},moveTo(x,y){from=[x,y];},lineTo(x,y){to=[x,y];},setLineDash(d){dash=d;},stroke(){if(dash.length)strokes.push({from,to,offset:this.lineDashOffset,alpha:this.globalAlpha});}};
+  town._drawFlightPath(ctx);return strokes;
+ }
+ const before=capture();town.time+=20;assert.deepEqual(capture(),before);
+ town.flight.cursor=10;const faded=capture();assert.deepEqual(faded.map(s=>[s.from,s.to,s.offset]),before.map(s=>[s.from,s.to,s.offset]));assert.ok(faded[0].alpha<before[0].alpha);
+ town.flight.cursor=22;assert.equal(capture().length,0);
+});

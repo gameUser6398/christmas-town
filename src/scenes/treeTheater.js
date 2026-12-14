@@ -57,7 +57,7 @@ const SOUVENIR_HOOKS = [
     ornamentId: 'wax_card',
     emoji: '💌',
     title: '冬夜寄来的正式贺卡',
-    source: '来自 冬日来信',
+    source: '来自 冬日邮递员',
     isFormalCard: true,
     relX: -0.18,
     relY: 0.72,

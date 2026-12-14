@@ -1,7 +1,7 @@
 /**
  * 2 号剧场：《小猫的睡前调频 · 12.25 MHz》
  * - 精致暖冬卧室布局：蜂蜜胡桃木护墙板、挂满松枝与暖灯的拱形雪窗、暖黄百褶床头灯
- * - 左侧木床与森林绿格纹毛毯里缩着焦糖虎斑小猫，伸爪晃向右侧带抽屉木床头柜上的复古指针收音机
+ * - 左侧木床与森林绿格纹毛毯里缩着奶油米白小猫，伸爪晃向右侧带抽屉木床头柜上的复古指针收音机
  * - 保留顺滑的触屏背光调频滑轨 + 5 首实录高辨识度短片段随机池（防连播重复）+ 动森气泡框
  * - 12.25 MHz 积雪卡顿 -> 连拍 2 下收音机抖落积雪 -> 《Silent Night》八音盒 + 柔暖夜灯安睡 z Z z
  */
@@ -676,7 +676,7 @@ export function mountRadioTheater({
     ctx.lineTo(lampX - 20, lampY + 20);
     ctx.stroke();
 
-    // 4. 左侧温暖木床 + 焦糖虎斑小猫 + 森林绿格纹毛毯
+    // 4. 左侧温暖木床 + 奶油米白小猫 + 森林绿格纹毛毯
     drawCozyBedAndKitten(floorY);
 
     // 5. 右侧带抽屉木床头柜 + 复古指针收音机（天线顶积雪）
@@ -756,20 +756,20 @@ export function mountRadioTheater({
     ctx.roundRect(bedX + 6, bedTopY, bedW - 12, 46, 22);
     ctx.fill();
 
-    // 软萌樱花粉小猫（坐在被窝里）
+    // 奶油米白小猫（坐在被窝里）
     ctx.save();
     ctx.translate(catCx, bedTopY - 22 + (state.catMode === 'asleep' ? 9 : 0) + breath * 0.6);
     ctx.rotate(sway);
 
-    // 纯净软萌粉红色毛色（无斑点、无杂色）
+    // 奶油米白毛色，浅焦糖耳尖与暖灰阴影
     const furGrad = ctx.createLinearGradient(-32, -32, 28, 30);
-    furGrad.addColorStop(0, '#ffe6ee');
-    furGrad.addColorStop(0.55, '#fcc7d7');
-    furGrad.addColorStop(1, '#f4a8bf');
+    furGrad.addColorStop(0, '#fffaf0');
+    furGrad.addColorStop(0.55, '#f3e7d1');
+    furGrad.addColorStop(1, '#d8c3a3');
 
     // 圆润小猫耳 + 软粉耳窝
     const earTwitch = state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
-    ctx.fillStyle = furGrad;
+    ctx.fillStyle = '#d6b48d';
     ctx.beginPath();
     ctx.moveTo(-30, -14);
     ctx.lineTo(-34, -43 + earTwitch);
@@ -783,7 +783,7 @@ export function mountRadioTheater({
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#ff9bb7';
+    ctx.fillStyle = '#e7b7ad';
     ctx.beginPath();
     ctx.moveTo(-27, -18);
     ctx.lineTo(-29, -34 + earTwitch);
@@ -797,22 +797,22 @@ export function mountRadioTheater({
     ctx.closePath();
     ctx.fill();
 
-    // 圆润纯净粉猫头
+    // 圆润奶油猫头
     ctx.fillStyle = furGrad;
     ctx.beginPath();
     ctx.ellipse(0, -4, 40, 32, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // 粉扑扑腮红
-    ctx.fillStyle = 'rgba(255, 134, 168, 0.45)';
+    ctx.fillStyle = 'rgba(222, 153, 137, 0.28)';
     ctx.beginPath();
     ctx.ellipse(-24, 4, 7.5, 4.2, 0, 0, Math.PI * 2);
     ctx.ellipse(24, 4, 7.5, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // 眼睛（温润深可可色 + 星星高光）
-    ctx.strokeStyle = '#5a3b45';
-    ctx.fillStyle = '#4a3038';
+    ctx.strokeStyle = '#594a3e';
+    ctx.fillStyle = '#493d33';
     ctx.lineWidth = 2.6;
     if (state.catMode === 'asleep' || state.catMode === 'groove') {
       ctx.beginPath();
@@ -847,18 +847,18 @@ export function mountRadioTheater({
       ctx.arc(-15.5, -6.5, 1.7, 0, Math.PI * 2);
       ctx.arc(12.5, -6.5, 1.7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fcc7d7';
+      ctx.fillStyle = '#f3e7d1';
       ctx.fillRect(-20, -11.5, 12, 4.2);
       ctx.fillRect(8, -11.5, 12, 4.2);
     }
 
     // 粉嫩小鼻头、柔和胡须与干净 ω 猫猫嘴
-    ctx.fillStyle = '#e86f92';
+    ctx.fillStyle = '#c68f84';
     ctx.beginPath();
     ctx.arc(0, 3, 3.1, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(186, 126, 146, 0.75)';
+    ctx.strokeStyle = 'rgba(146, 125, 102, 0.65)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(-34, 1);
@@ -873,12 +873,12 @@ export function mountRadioTheater({
 
     if (state.catMode === 'miau') {
       const open = 3.5 + Math.abs(Math.sin(time * 16)) * 4;
-      ctx.fillStyle = '#ef7e9d';
+      ctx.fillStyle = '#ce968a';
       ctx.beginPath();
       ctx.ellipse(0, 11, 4.5, open, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#6c4250';
+      ctx.strokeStyle = '#665044';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(-3.5, 9, 3.2, 0, Math.PI);
@@ -886,7 +886,7 @@ export function mountRadioTheater({
       ctx.stroke();
     }
 
-    // 伸向右侧收音机的粉嫩小爪子
+    // 伸向右侧收音机的奶油小爪子
     if (state.catMode !== 'asleep') {
       const pawWave =
         state.catMode === 'adventure' ? Math.sin(time * 14) * 6 : Math.sin(time * 4.2) * 7;
@@ -897,7 +897,7 @@ export function mountRadioTheater({
       ctx.beginPath();
       ctx.roundRect(-4, -8, 36, 15, 8);
       ctx.fill();
-      ctx.fillStyle = '#ff9bb7';
+      ctx.fillStyle = '#e7b7ad';
       ctx.beginPath();
       ctx.arc(26, 0, 3.6, 0, Math.PI * 2);
       ctx.fill();
