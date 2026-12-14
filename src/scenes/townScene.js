@@ -459,6 +459,11 @@ export class TownScene {
     this.flight = null;
     this.parachute = null;
 
+    // 整组道具从画面外进场，避免第一帧在原飞机位置闪现横幅。
+    this.plane.x = -(Math.min(330, this.width - 36) / 2 + 80);
+    this.plane.y = this.height * 0.26;
+    this.plane.angle = -0.06;
+    this.plane.roll = 0;
     audio.playGrandFinaleJingle();
     this.finale = {
       elapsed: 0,
@@ -686,7 +691,11 @@ export class TownScene {
       // 进场、近景停留、离场，给横幅和烟花留出观看时间。
       const arrive = Math.min(1, p / 0.2);
       const depart = Math.max(0, (p - 0.82) / 0.18);
-      this.plane.x = lerp(-90, this.width * 0.54, 1 - (1 - arrive) ** 3) + depart ** 2 * this.width;
+      const bannerHalfW = Math.min(330, this.width - 36) / 2;
+      const entryX = -(bannerHalfW + 80);
+      const holdX = this.width * 0.54;
+      const exitX = this.width * 1.04 + bannerHalfW + 80;
+      this.plane.x = lerp(entryX, holdX, 1 - (1 - arrive) ** 3) + depart ** 2 * (exitX - holdX);
       this.plane.y = this.height * 0.26 + Math.sin(this.finale.elapsed * 2) * 5;
       this.plane.angle = -0.06;
       if (this.finale.elapsed >= this.finale.nextBurst && p < 0.82) {
@@ -768,8 +777,8 @@ export class TownScene {
         ctx.restore();
       }
     }
-    this._drawPlane(ctx);
     this._drawFinaleBanner(ctx);
+    this._drawPlane(ctx);
     this._drawSparkles(ctx);
     this._drawSnowflakes(ctx);
 
@@ -1703,9 +1712,9 @@ export class TownScene {
   _drawFinaleBanner(ctx) {
     if (this.mode !== 'finale' || !this.finale) return;
     const bannerW = Math.min(330, this.width - 36);
-    const x = this.width / 2;
-    const y = this.height * 0.47;
-    const wave = Math.sin(this.time * 3) * 2;
+    // 横幅相对飞机悬挂，进场、悬停和离场都使用同一组坐标。
+    const x = this.plane.x - this.width * 0.04;
+    const y = this.plane.y + this.height * 0.21 + Math.sin(this.finale.elapsed * 3) * 2;
     ctx.save();
     ctx.strokeStyle = '#e5c687';
     ctx.lineWidth = 1.5;
@@ -1719,15 +1728,15 @@ export class TownScene {
     ctx.strokeStyle = '#d94f4f';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(x - bannerW / 2, y + wave, bannerW, 86, 14);
+    ctx.roundRect(x - bannerW / 2, y, bannerW, 86, 14);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#943e3e';
     ctx.textAlign = 'center';
     ctx.font = 'bold 25px Georgia, serif';
-    ctx.fillText('Merry Christmas!', x, y + wave + 34);
+    ctx.fillText('Merry Christmas!', x, y + 34);
     ctx.font = '13px "PingFang SC", sans-serif';
     ctx.fillStyle = '#5a4934';
-    ctx.fillText('四个角落都亮啦，今晚的派送圆满完成', x, y + wave + 60);
+    ctx.fillText('四个角落都亮啦，今晚的派送圆满完成', x, y + 60);
     ctx.restore();
   }
 

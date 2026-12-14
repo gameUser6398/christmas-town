@@ -106,3 +106,21 @@ test('飞行虚线固定原位，不随时间滚动；仅飞过的段落原地�
  town.flight.cursor=10;const faded=capture();assert.deepEqual(faded.map(s=>[s.from,s.to,s.offset]),before.map(s=>[s.from,s.to,s.offset]));assert.ok(faded[0].alpha<before[0].alpha);
  town.flight.cursor=22;assert.equal(capture().length,0);
 });
+
+test('结局横幅由飞机从屏外带入、停留，再完整带出；绳索始终接在横幅上',()=>{
+ const h=harness('src/scenes/townScene.js','TownScene');const town=new h.api.TownScene({canvas:h.container});
+ function capture(){
+  let rect;const ropes=[];
+  const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(x,y){ropes.push([x,y]);},stroke(){},fill(){},fillText(){},roundRect(x,y,w,height){rect={x,y,w,height};}};
+  town._drawFinaleBanner(ctx);return {rect,ropes};
+ }
+ town.playGrandFinaleBanner();let shot=capture();assert.ok(shot.rect.x+shot.rect.w<0);
+ town._update(0.9);shot=capture();assert.ok(shot.rect.x+shot.rect.w>0);
+ town._update(1.9);const held=capture().rect;assert.ok(Math.abs(held.x+held.w/2-195)<0.001);
+ town._update(3);assert.equal(capture().rect.x,held.x);
+ town._update(2.6);shot=capture();assert.ok(shot.rect.x>held.x);
+ assert.ok(Math.abs((shot.rect.x+shot.rect.w/2)-town.plane.x+town.width*0.04)<0.001);
+ assert.deepEqual(shot.ropes,[[shot.rect.x+14,shot.rect.y],[shot.rect.x+shot.rect.w-14,shot.rect.y]]);
+ town._update(0.59);shot=capture();assert.ok(shot.rect.x>town.width);
+ town._update(0.02);assert.equal(town.mode,'idle');
+});
