@@ -1614,3 +1614,10 @@ body {
 }
 
 .tree-edit-navigation { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+
+/* 第二行固定保留给夜空彩蛋提示。 */
+#town-hint-text { white-space: pre-line; }
+/* 小熊在上方说话，不遮住下方装饰筐。 */
+.ac-dialogue.tree-guide-dialogue { top: max(88px, env(safe-area-inset-top)); bottom: auto; }
+.tree-guide-dialogue .ac-dialogue-box { padding: 13px 16px; min-height: 70px; }
+.tree-guide-dialogue .ac-dialogue-text { font-size: 14px; }

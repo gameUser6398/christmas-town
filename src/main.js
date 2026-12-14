@@ -77,7 +77,7 @@ function updateProgressUI() {
   if (count === THEATER_ORDER.length) {
     dom.townHintText.textContent = '4 个圣诞角落已全部点亮！仍可随时画圈特技飞行或重访小屋';
   } else {
-    dom.townHintText.textContent = '一笔画航线串联小屋，或直接轻点小屋起飞（夜空画圈有特技）';
+    dom.townHintText.textContent = '一笔画航线串联小屋，或直接轻点小屋起飞\n（夜空画圈有特技）';
   }
 
   dom.modalStatusGrid.innerHTML = THEATER_ORDER.map((id) => {

@@ -26,7 +26,7 @@ function harness(file, exports, extras = {}) {
   const completions = [];
   const store = {getState:()=>({treePlacements:[],unlockedOrnaments:[]}),isCompleted:()=>false,markCompleted:id=>completions.push(id),saveTreePlacements(){}};
   const audio = new Proxy({}, {get:()=>()=>{}});
-  const sandbox = {console,Math,Uint8Array,performance:{now:()=>0},window:{devicePixelRatio:1,addEventListener(){},removeEventListener(){},localStorage:{getItem:()=>null,setItem(){}}}, requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame(){},setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq;},clearTimeout:id=>timers.delete(id),audio,dialogue:{toast(){},clear(){},say:()=>Promise.resolve()},store,THEATER_META:{radio:{shortName:'小猫'}},MEDIA_ASSETS:{radioTracks:{},windowVideo:'missing.mp4'},...extras};
+  const sandbox = {console,Math,Uint8Array,performance:{now:()=>0},window:{devicePixelRatio:1,addEventListener(){},removeEventListener(){},localStorage:{getItem:()=>null,setItem(){}}}, requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame(){},setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq;},clearTimeout:id=>timers.delete(id),audio,dialogue:{toast(){},clear(){},say:()=>Promise.resolve()},store,THEATER_META:{radio:{shortName:'小猫'}},MEDIA_ASSETS:{radioTracks:{love_119:'love.m4a',tokyo_miao:'tokyo.m4a',zaifeixing:'star.m4a',borrowed_cat:'cat.m4a',montagem_miau:'miau.m4a'},windowVideo:'missing.mp4'},...extras};
   let source = fs.readFileSync(path.join(root,file),'utf8').replace(/^import .*;$/gm,'').replace(/export /g,'');
   vm.runInNewContext(source+'\n;globalThis.result={'+exports+'};',sandbox);
   return {api:sandbox.result,sandbox,container,translations,e:id=>container.querySelector(id),timers,completions,frame:now=>frame(now),runTimer(ms){const item=[...timers].find(([,t])=>t.ms===ms);assert.ok(item,`missing ${ms}ms timer`);timers.delete(item[0]);item[1].fn();}};
@@ -59,20 +59,47 @@ test('重访圣诞树和继续装饰均有下一站入口',()=>{
 });
 class FakeAudio {
  static all=[];
- constructor(){this.events={};this.duration=20;this.currentTime=0;this.ended=false;FakeAudio.all.push(this);}
- addEventListener(name,fn){this.events[name]=fn;}
- load(){} pause(){} play(){return Promise.resolve();}
+ constructor(){this.events={};this.duration=20;this.currentTime=0;this.readyState=1;this.ended=false;this.playCalls=0;FakeAudio.all.push(this);}
+ addEventListener(name,fn){(this.events[name] ||= new Set()).add(fn);}
+ removeEventListener(name,fn){this.events[name]?.delete(fn);}
+ emit(name){if(name==='ended')this.ended=true;for(const fn of [...(this.events[name]||[])])fn();}
+ load(){} pause(){} play(){this.playCalls++;this.ended=false;return Promise.resolve();}
 }
-test('歌曲再次播放续接实际停止位置，尾声回到开头',async()=>{
+test('原录音续播，不因最后半秒提前重置，整段结束才从头开始',async()=>{
  const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;
- let pending=a.playExternalWithFallback('song',null,{continuePlayback:true});let el=FakeAudio.all.at(-1);await el.events.canplay();await pending;el.currentTime=4.7;a.stopExternalAudio();
- pending=a.playExternalWithFallback('song',null,{continuePlayback:true});el=FakeAudio.all.at(-1);await el.events.canplay();await pending;assert.equal(el.currentTime,4.7);el.currentTime=19.8;a.stopExternalAudio();
- pending=a.playExternalWithFallback('song',null,{continuePlayback:true});el=FakeAudio.all.at(-1);await el.events.canplay();await pending;assert.equal(el.currentTime,0);a.stopExternalAudio();
+ await a.playRadioRecording('song');let el=a.activeHtmlAudio;el.currentTime=4.7;a.stopExternalAudio();
+ await a.playRadioRecording('song');assert.equal(a.activeHtmlAudio.currentTime,4.7);el.currentTime=19.8;a.stopExternalAudio();
+ await a.playRadioRecording('song');assert.equal(a.activeHtmlAudio.currentTime,19.8);el.emit('ended');
+ await a.playRadioRecording('song');assert.equal(a.activeHtmlAudio.currentTime,0);a.stopExternalAudio();
 });
-test('快速切台取消旧加载，播放失败能够启动兜底',async()=>{
- const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;let fallbacks=0;
- const first=a.playExternalWithFallback('old',()=>fallbacks++);const old=FakeAudio.all.at(-1);const second=a.playExternalWithFallback('new',()=>fallbacks++);await old.events.canplay();assert.equal((await first).source,'cancelled');assert.equal(fallbacks,0);
- const current=FakeAudio.all.at(-1);current.play=()=>Promise.reject(new Error('blocked'));await current.events.canplay();assert.equal((await second).source,'synth-fallback');assert.equal(fallbacks,1);a.stopExternalAudio();
+test('立即在手势内发起播放；静音也建立播放器，取消静音能恢复',async()=>{
+ const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;a.setMuted(true);
+ const result=a.playRadioRecording('song');assert.equal(a.activeHtmlAudio.playCalls,1);assert.equal(a.activeHtmlAudio.muted,true);
+ a.setMuted(false);assert.equal(a.activeHtmlAudio.muted,false);await result;a.stopExternalAudio();
+});
+test('慢加载不会在1.5秒后变成合成曲，切台取消旧加载，失败可重试',async()=>{
+ const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;let errors=0,ended=0;
+ a.preloadRadioTracks(['old','new']);const old=a.radioAudioCache.get('old');let resolveOld;old.play=()=>new Promise(r=>resolveOld=r);
+ const pending=a.playRadioRecording('old',{onError:()=>errors++,onEnded:()=>ended++});assert.equal([...h.timers.values()].some(t=>t.ms===1500),false);
+ await a.playRadioRecording('new');assert.equal((await pending).source,'cancelled');resolveOld();old.emit('ended');old.emit('error');await Promise.resolve();assert.equal(ended,0);assert.equal(errors,0);
+ const next=a.radioAudioCache.get('new');next.play=()=>Promise.reject(new Error('blocked'));
+ assert.equal((await a.playRadioRecording('new',{onError:()=>errors++})).source,'error');assert.equal(errors,1);
+ next.play=()=>Promise.resolve();assert.equal((await a.playRadioRecording('new')).source,'local-file');a.stopExternalAudio();
+});
+test('加载未完成时退出不丢失原有续播位置；停留播放不再五秒截停',async()=>{
+ const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});const a=h.api.audio;
+ a.preloadRadioTracks(['song']);const el=a.radioAudioCache.get('song');el.readyState=0;a.clipOffsets.set('song',7);
+ const pending=a.playRadioRecording('song');a.stopExternalAudio();await pending;assert.equal(a.clipOffsets.get('song'),7);
+ el.readyState=1;await a.playRadioRecording('song');assert.equal(el.currentTime,7);assert.equal(h.timers.size,0);a.stopExternalAudio();
+});
+test('9.80来回调台保持同一首且只有ended换歌；10.90随机不连重复',()=>{
+ const plays=[];const audio=new Proxy({playRadioRecording:(url,callbacks)=>plays.push({url,callbacks})},{get:(target,key)=>target[key]||(()=>{})});
+ const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{audio});const unmount=h.api.mountRadioTheater({container:h.container});
+ drag(h,10,10+0.6/4.4*362);const first=plays.at(-1);drag(h,100,100-0.6/4.4*362);drag(h,10,10+0.6/4.4*362);assert.equal(plays.at(-1).url,first.url);
+ plays.at(-1).callbacks.onEnded();assert.notEqual(plays.at(-1).url,first.url);
+ drag(h,10,10+1.1/4.4*362);const hype=plays.at(-1).url;drag(h,100,100-1.1/4.4*362);drag(h,10,10+1.1/4.4*362);assert.notEqual(plays.at(-1).url,hype);
+ const latest=plays.at(-1);latest.callbacks.onError();assert.equal(h.e('#btn-retry-radio').classList.contains('hidden'),false);h.e('#btn-retry-radio').fire('click');assert.equal(plays.at(-1).url,latest.url);
+ unmount();
 });
 
 test('擦雾时鹿的位置和步态静止；擦完移动；重玩复位',()=>{
@@ -123,4 +150,34 @@ test('结局横幅由飞机从屏外带入、停留，再完整带出；绳索�
  assert.deepEqual(shot.ropes,[[shot.rect.x+14,shot.rect.y],[shot.rect.x+shot.rect.w-14,shot.rect.y]]);
  town._update(0.59);shot=capture();assert.ok(shot.rect.x>town.width);
  town._update(0.02);assert.equal(town.mode,'idle');
+});
+
+test('不同屏幕地图保持同一构图和比例，指针坐标与画面同步',()=>{
+ const h=harness('src/scenes/townScene.js','TownScene');const town=new h.api.TownScene({canvas:h.container});
+ for(const [w,height] of [[320,568],[390,844],[430,932],[800,400]]){
+  h.container.clientWidth=w;h.container.clientHeight=height;h.container.getBoundingClientRect=()=>({left:0,top:0,width:w,height});town.resize();
+  assert.equal(town.width,390);assert.equal(town.height,720);
+  const logical={x:101.4,y:324};const point=town._getCanvasPoint({clientX:logical.x*town.mapScale+town.mapOffsetX,clientY:logical.y*town.mapScale+town.mapOffsetY});
+  assert.ok(Math.abs(point.x-logical.x)<0.001);assert.ok(Math.abs(point.y-logical.y)<0.001);
+  const ellipses=[];const ctx=new Proxy({ellipse:(...args)=>ellipses.push(args)},{get:(o,k)=>o[k]||(k==='createRadialGradient'||k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{})});
+  town._drawDioramaIsland(ctx);assert.ok(Math.abs(ellipses[1][3]/ellipses[1][2]-1.06)<0.001);town._render();
+ }
+});
+test('小熊主动讲解操作与剩余数量，五件后提示长按，离场取消引导',()=>{
+ const messages=[];const dialogue={toast:(text,options)=>messages.push({text,options}),say:()=>Promise.resolve(),clear(){}};
+ const h=harness('src/scenes/treeTheater.js','mountTreeTheater',{dialogue});const unmount=h.api.mountTreeTheater({container:h.container});h.runTimer(650);
+ assert.match(messages.at(-1).text,/先选.*再点树枝/);assert.equal(messages.at(-1).options.speaker,'小白熊');
+ for(let i=0;i<5;i++)h.e('#tree-canvas').fire('pointerdown',{clientX:195,clientY:350});
+ assert.ok(messages.some(m=>m.text.includes('还差 4')));assert.match(messages.at(-1).text,/长按树顶.*光圈/);unmount();
+});
+
+test('五首电台指向已解码审计的真实录音成品，响度统一且未替换素材',()=>{
+ const {createHash}=require('node:crypto');const h=harness('src/core/audio.js','MEDIA_ASSETS');
+ const manifest=JSON.parse(fs.readFileSync(path.join(root,'assets/audio/leveled/manifest.json'),'utf8'));assert.equal(manifest.length,5);
+ for(const item of manifest){
+  const source=fs.readFileSync(path.join(root,`assets/audio/${item.id}.m4a`));const output=fs.readFileSync(path.join(root,h.api.MEDIA_ASSETS.radioTracks[item.id]));
+  assert.equal(createHash('sha256').update(source).digest('hex'),item.source_sha256);
+  assert.equal(createHash('sha256').update(output).digest('hex'),item.output_sha256);
+  assert.ok(Math.abs(item.output_rms_db+21)<0.2);assert.ok(item.output_peak_db<0);assert.ok(item.duration_seconds>10);
+ }
 });

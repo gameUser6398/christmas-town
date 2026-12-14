@@ -82,7 +82,7 @@ export function mountTreeTheater({
       <div class="theater-title-ribbon">✦ 圣诞树与小白熊 · 心意收藏树 ✦</div>
 
       <div class="tree-status-pill" id="tree-status-pill">
-        先选筐里的小装饰，再点或拖到树枝上（还差 <strong>5</strong> 件）
+        小白熊正在帮你准备装饰 ✨
       </div>
 
       <!-- 编织挂件筐 -->
@@ -146,7 +146,21 @@ export function mountTreeTheater({
   let treeLit = store.isCompleted('tree');
   let isHoldingStar = false;
   let holdProgress = 0;
-  let fifthPromptShown = placements.length >= 5;
+  let fifthPromptShown = false;
+  const guideRoot = dialogue.root;
+  guideRoot?.classList.add('tree-guide-dialogue');
+  function bearGuide(text) {
+    dialogue.toast(text, { speaker: '小白熊', voice: 'shiba', holdMs: 3800 });
+  }
+  function explainNextStep() {
+    if (treeLit) bearGuide('小快乐都亮起来啦！点树上的纪念挂件，就能重温收到的祝福。');
+    else if (placements.length >= 5) {
+      fifthPromptShown = true;
+      bearGuide('挂好啦！长按树顶的小星星，或者下面的点亮按钮，等光圈转满就亮起来啦！');
+    } else {
+      bearGuide(`来陪我装饰圣诞树吧！先选筐里的小挂件，再点树枝，拖上去也可以。还差 ${5 - placements.length} 个哦～`);
+    }
+  }
 
   const sparkles = [];
   const windowSnow = Array.from({ length: 16 }, () => ({
@@ -217,13 +231,9 @@ export function mountTreeTheater({
     spawnSparkles(px, py, 10, ornament.color);
     renderBasket();
 
-    if (placements.length === 5 && !treeLit && !fifthPromptShown) {
-      fifthPromptShown = true;
-      dialogue.toast('挂好啦，按住树顶的小星星，给它一点亮光。', {
-        speaker: '小白熊',
-        voice: 'shiba',
-        holdMs: 3200,
-      });
+    if (!treeLit) {
+      if (placements.length >= 5 && !fifthPromptShown) explainNextStep();
+      else if (placements.length < 5) bearGuide(`这个位置真好看！还差 ${5 - placements.length} 个小装饰，继续挂吧～`);
     }
   }
 
@@ -298,11 +308,10 @@ export function mountTreeTheater({
       statusPillEl.innerHTML = '✨ 小快乐都亮起来啦 · 点树上亮晶晶的祝福可随时重温';
       holdStarBtnEl.classList.add('hidden');
     } else if (total >= 5) {
-      statusPillEl.innerHTML = '🌟 挂好啦！<strong>长按树顶的小星星</strong>，给它一点亮光';
+      statusPillEl.innerHTML = '🌟 装饰齐啦 · 等你点亮';
       holdStarBtnEl.classList.remove('hidden');
     } else {
-      const remain = 5 - total;
-      statusPillEl.innerHTML = `点树枝或直接拖「${selectedOrnament.name}」挂上树（还差 <strong>${remain}</strong> 件）`;
+      statusPillEl.innerHTML = `已挂 ${total} / 5 · 当前：${selectedOrnament.name}`;
       holdStarBtnEl.classList.add('hidden');
     }
   }
@@ -932,7 +941,7 @@ export function mountTreeTheater({
     if (selectedOrnament && isInsideTree(px, py)) {
       placeOrnamentAt(selectedOrnament, px, py);
     } else if (py < height * 0.68) {
-      statusPillEl.innerHTML = '挂在绿色的树枝上就好啦 ✨';
+      bearGuide('挂在绿色的树枝上就好啦！先选一个你喜欢的小装饰吧～');
     }
   });
 
@@ -962,6 +971,8 @@ export function mountTreeTheater({
     audio.unlock();
     if (placements.length === 0) return;
     placements.pop();
+    if (placements.length < 5) fifthPromptShown = false;
+    explainNextStep();
     store.saveTreePlacements(placements);
     audio.playTap();
     renderBasket();
@@ -985,6 +996,7 @@ export function mountTreeTheater({
     audio.playTap();
     finishBarEl.classList.add('hidden');
     basketPanelEl.classList.remove('hidden');
+    bearGuide('当然可以继续挂！选个喜欢的装饰吧，挂歪一点也很可爱。');
   });
 
   container.querySelector('#tree-btn-next')?.addEventListener('click', () => {
@@ -1011,10 +1023,14 @@ export function mountTreeTheater({
     basketPanelEl.classList.add('hidden');
     finishBarEl.classList.remove('hidden');
   }
+  const guideTimer = setTimeout(() => { if (!destroyed) explainNextStep(); }, 650);
   rafId = requestAnimationFrame(loop);
 
   return () => {
     destroyed = true;
+    clearTimeout(guideTimer);
+    guideRoot?.classList.remove('tree-guide-dialogue');
+    dialogue.clear();
     if (rafId) cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('pointermove', onGlobalMove);

@@ -2,7 +2,7 @@
  * 2 号剧场：《小猫的睡前调频 · 12.25 MHz》
  * - 精致暖冬卧室布局：蜂蜜胡桃木护墙板、挂满松枝与暖灯的拱形雪窗、暖黄百褶床头灯
  * - 左侧木床与森林绿格纹毛毯里缩着奶油米白小猫，伸爪晃向右侧带抽屉木床头柜上的复古指针收音机
- * - 保留顺滑的触屏背光调频滑轨 + 5 首实录高辨识度短片段随机池（防连播重复）+ 动森气泡框
+ * - 保留顺滑的触屏背光调频滑轨 + 5 首真实录音（9.80 固定续播，10.90 随机不连播重复）+ 动森气泡框
  * - 12.25 MHz 积雪卡顿 -> 连拍 2 下收音机抖落积雪 -> 《Silent Night》八音盒 + 柔暖夜灯安睡 z Z z
  */
 
@@ -21,9 +21,6 @@ const STATIONS = {
         id: 'love_119',
         label: 'Love 119',
         url: MEDIA_ASSETS.radioTracks.love_119,
-        startSec: 0,
-        maxPlayMs: 4800,
-        synth: (eng) => eng.playSynthLove119(),
         praisePool: ['豪庭～～♪', '豪庭！♪', '好听～～♪'],
         wakeLine: '……（突然清醒）119 警报响了，睡觉计划告急，我要睡觉！！',
       },
@@ -31,9 +28,6 @@ const STATIONS = {
         id: 'tokyo_miao',
         label: 'Tokyo Miao',
         url: MEDIA_ASSETS.radioTracks.tokyo_miao,
-        startSec: 0,
-        maxPlayMs: 4800,
-        synth: (eng) => eng.playSynthGetAGuitar(),
         praisePool: ['豪庭～～♪', '豪庭！♪', '好听～～♪'],
         wakeLine: '……（突然清醒）这节拍太洗脑了，睡觉计划告急，我要睡觉！！',
       },
@@ -46,9 +40,6 @@ const STATIONS = {
         id: 'zaifeixing',
         label: '星游记 · 再飞行',
         url: MEDIA_ASSETS.radioTracks.zaifeixing,
-        startSec: 0,
-        maxPlayMs: 5200,
-        synth: (eng) => eng.playSynthXingyouji(),
         mode: 'adventure',
         line: '救命！怎么突然热血沸腾想连夜去冒险了！',
       },
@@ -56,9 +47,6 @@ const STATIONS = {
         id: 'borrowed_cat',
         label: '借来的猫',
         url: MEDIA_ASSETS.radioTracks.borrowed_cat,
-        startSec: 0,
-        maxPlayMs: 5000,
-        synth: (eng) => eng.playSynthMiau(),
         mode: 'miau',
         line: '喵、喵喵……不行，大脑被喵占领了！快帮我滑走——！',
       },
@@ -66,9 +54,6 @@ const STATIONS = {
         id: 'montagem_miau',
         label: 'Montagem Miau',
         url: MEDIA_ASSETS.radioTracks.montagem_miau,
-        startSec: 0,
-        maxPlayMs: 4600,
-        synth: (eng) => eng.playSynthMiau(),
         mode: 'miau',
         line: '喵、喵喵……不行，大脑被喵占领了！快帮我滑走——！',
       },
@@ -127,6 +112,7 @@ export function mountRadioTheater({
         <button class="btn-clay btn-clay-gold radio-knock-btn hidden" id="btn-knock-radio" type="button">
           📻 拍拍收音机顶修好信号（0 / 2）
         </button>
+        <button class="btn-clay btn-clay-cream radio-retry-btn hidden" id="btn-retry-radio" type="button">重试这首录音</button>
       </div>
 
       <div class="theater-finish-bar hidden" id="radio-finish-bar">
@@ -156,6 +142,7 @@ export function mountRadioTheater({
   const tipEl = container.querySelector('#radio-tip');
   const knockBtnEl = container.querySelector('#btn-knock-radio');
   const finishBarEl = container.querySelector('#radio-finish-bar');
+  const retryBtnEl = container.querySelector('#btn-retry-radio');
 
   scaleMarksEl.innerHTML = Array.from({ length: 25 }, (_, i) => {
     const major = i % 4 === 0 ? ' major' : '';
@@ -181,6 +168,10 @@ export function mountRadioTheater({
   let radioRect = { x: 0, y: 0, w: 0, h: 0 };
 
   const lastTrackByStation = { pop: null, hype: null };
+  let popTrack = null;
+  let currentTrack = null;
+  let playbackVersion = 0;
+  let playbackStatus = 'idle';
 
   const state = {
     catMode: 'sleepy', // sleepy | groove | shocked | adventure | miau | needKnock | asleep
@@ -239,27 +230,57 @@ export function mountRadioTheater({
     return chosen;
   }
 
+  function playStationTrack(track, stationKey) {
+    currentTrack = track;
+    playbackStatus = 'loading';
+    const version = ++playbackVersion;
+    const isCurrent = () => !destroyed && activeStation === stationKey && playbackVersion === version;
+    retryBtnEl.classList.add('hidden');
+    audio.playRadioRecording(track.url, {
+      onWaiting: () => {
+        if (isCurrent()) playbackStatus = 'loading';
+        if (isCurrent()) signalTextEl.textContent = `${STATIONS[stationKey].freq.toFixed(2)} · 正在加载 ${track.label}…`;
+      },
+      onPlaying: () => {
+        if (!isCurrent()) return;
+        playbackStatus = 'playing';
+        retryBtnEl.classList.add('hidden');
+        signalTextEl.textContent = `${STATIONS[stationKey].freq.toFixed(2)} · ♪ ${track.label}`;
+      },
+      onError: () => {
+        if (!isCurrent()) return;
+        playbackStatus = 'error';
+        signalTextEl.textContent = `${track.label} 暂未播放，点下方重试`;
+        retryBtnEl.classList.remove('hidden');
+      },
+      onEnded: () => {
+        if (!isCurrent()) return;
+        if (stationKey === 'pop') popTrack = null;
+        activeStation = null;
+        triggerStation(stationKey);
+      },
+    });
+  }
+
   function triggerStation(stationKey) {
     if (activeStation === stationKey || state.locked) return;
     clearStationTimer();
+    playbackVersion += 1;
+    retryBtnEl.classList.add('hidden');
     audio.stopAllMusic();
     audio.startRadioStatic();
     activeStation = stationKey;
 
     if (stationKey === 'pop') {
       audio.setRadioStaticLevel(0.006);
-      const track = pickRandomNoRepeat('pop', STATIONS.pop.tracks);
+      const track = popTrack || (popTrack = pickRandomNoRepeat('pop', STATIONS.pop.tracks));
       const praise = track.praisePool[Math.floor(Math.random() * track.praisePool.length)];
       state.ledColor = 'warm';
       state.catMode = 'groove';
       signalTextEl.textContent = `9.80 · ♪ ${track.label}`;
       updateDialUI();
 
-      audio.playExternalWithFallback(track.url, track.synth, {
-        startSec: track.startSec,
-        maxPlayMs: track.maxPlayMs,
-        continuePlayback: true,
-      });
+      playStationTrack(track, stationKey);
 
       dialogue.toast(praise, { speaker: '困困小猫', voice: 'cat', holdMs: 1100 });
 
@@ -269,18 +290,7 @@ export function mountRadioTheater({
         state.catMode = 'shocked';
         dialogue.toast(track.wakeLine, { speaker: '困困小猫', voice: 'cat', holdMs: 3200 });
 
-        stationTimer = setTimeout(() => {
-          if (destroyed || activeStation !== 'pop' || isDragging) return;
-          audio.stopAllMusic();
-          audio.startRadioStatic();
-          audio.setRadioStaticLevel(0.03);
-          currentFreq = 10.28;
-          activeStation = null;
-          state.catMode = 'sleepy';
-          state.ledColor = 'red';
-          signalTextEl.textContent = '小猫自己拨走了…';
-          updateDialUI();
-        }, 2900);
+        // 只演出“清醒”反应，调频权留给玩家；录音不会被四秒计时强行截停。
       }, 1150);
       return;
     }
@@ -293,11 +303,7 @@ export function mountRadioTheater({
       signalTextEl.textContent = `10.90 · ♪ ${track.label}`;
       updateDialUI();
 
-      audio.playExternalWithFallback(track.url, track.synth, {
-        startSec: track.startSec,
-        maxPlayMs: track.maxPlayMs,
-        continuePlayback: true,
-      });
+      playStationTrack(track, stationKey);
       dialogue.toast(track.line, { speaker: '困困小猫', voice: 'cat', holdMs: 3400 });
       return;
     }
@@ -420,6 +426,8 @@ export function mountRadioTheater({
       triggerStation('target');
     } else if (activeStation !== null) {
       clearStationTimer();
+      playbackVersion += 1;
+      retryBtnEl.classList.add('hidden');
       activeStation = null;
       audio.stopAllMusic();
       audio.startRadioStatic();
@@ -435,6 +443,8 @@ export function mountRadioTheater({
   }
 
   function resetTheater() {
+    playbackVersion += 1;
+    retryBtnEl.classList.add('hidden');
     clearStationTimer();
     audio.stopAllMusic();
     dialogue.clear();
@@ -1107,6 +1117,10 @@ export function mountRadioTheater({
     isDragging = false;
     if (e.type !== 'pointercancel' && Math.abs(e.clientX - dragStartX) > 3) applyFreqFromPointer(e.clientX, true);
     dragPointerId = null;
+    // 触屏在松手时取得播放授权：拖动中未成功起播的录音在此直接重试。
+    if (e.type === 'pointerup' && currentTrack && playbackStatus !== 'playing' && (activeStation === 'pop' || activeStation === 'hype')) {
+      playStationTrack(currentTrack, activeStation);
+    }
   };
   dialTrackEl.addEventListener('pointerup', endDrag);
   dialTrackEl.addEventListener('pointercancel', endDrag);
@@ -1124,6 +1138,11 @@ export function mountRadioTheater({
     ) {
       handleKnockRadio();
     }
+  });
+
+  retryBtnEl.addEventListener('click', () => {
+    audio.unlock();
+    if (currentTrack && (activeStation === 'pop' || activeStation === 'hype')) playStationTrack(currentTrack, activeStation);
   });
 
   knockBtnEl.addEventListener('click', () => handleKnockRadio());
@@ -1149,6 +1168,7 @@ export function mountRadioTheater({
   const onResize = () => resize();
   window.addEventListener('resize', onResize);
 
+  audio.preloadRadioTracks([...STATIONS.pop.tracks, ...STATIONS.hype.tracks].map((track) => track.url));
   resize();
   updateDialUI();
   rafId = requestAnimationFrame(loop);

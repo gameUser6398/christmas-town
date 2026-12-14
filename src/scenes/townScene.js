@@ -156,7 +156,7 @@ export class TownScene {
     this.onArriveLandmark = onArriveLandmark;
 
     this.width = 390;
-    this.height = 760;
+    this.height = 720;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
     this.active = true;
     this.time = 0;
@@ -239,12 +239,16 @@ export class TownScene {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (!w || !h) return;
-    this.width = w;
-    this.height = h;
+    // 小镇使用固定构图，所有物体与点击区域等比缩放，屏幕余量留给夜空。
+    this.viewWidth = w;
+    this.viewHeight = h;
+    this.mapScale = Math.min(w / this.width, h / this.height);
+    this.mapOffsetX = (w - this.width * this.mapScale) / 2;
+    this.mapOffsetY = (h - this.height * this.mapScale) / 2;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
 
-    this.canvas.width = Math.round(this.width * this.dpr);
-    this.canvas.height = Math.round(this.height * this.dpr);
+    this.canvas.width = Math.round(w * this.dpr);
+    this.canvas.height = Math.round(h * this.dpr);
 
     this.plane.homeX = this.width * 0.5;
     this.plane.homeY = this.height * 0.19;
@@ -284,8 +288,8 @@ export class TownScene {
   _getCanvasPoint(e) {
     const rect = this.canvas.getBoundingClientRect();
     return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      x: ((e.clientX - rect.left) * this.viewWidth / rect.width - this.mapOffsetX) / this.mapScale,
+      y: ((e.clientY - rect.top) * this.viewHeight / rect.height - this.mapOffsetY) / this.mapScale,
     };
   }
 
@@ -756,7 +760,9 @@ export class TownScene {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    this._drawSky(ctx);
+    this._drawSky(ctx, this.viewWidth, this.viewHeight);
+    ctx.translate(this.mapOffsetX, this.mapOffsetY);
+    ctx.scale(this.mapScale, this.mapScale);
     this._drawDioramaIsland(ctx);
     this._drawCobblestonePath(ctx);
     this._drawTownProps(ctx);
@@ -785,36 +791,36 @@ export class TownScene {
     ctx.restore();
   }
 
-  _drawSky(ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, this.height);
+  _drawSky(ctx, width = this.width, height = this.height) {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
     grad.addColorStop(0, '#0e172a');
     grad.addColorStop(0.38, '#162542');
     grad.addColorStop(0.75, '#1d3254');
     grad.addColorStop(1, '#233b60');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.fillRect(0, 0, width, height);
 
     // 典雅柔和的冬夜极光光带
     ctx.save();
     const auroraShift = Math.sin(this.time * 0.35) * 18;
-    const auroraGrad = ctx.createLinearGradient(0, this.height * 0.04, this.width, this.height * 0.32);
+    const auroraGrad = ctx.createLinearGradient(0, height * 0.04, width, height * 0.32);
     auroraGrad.addColorStop(0, 'rgba(98, 198, 176, 0.02)');
     auroraGrad.addColorStop(0.35, 'rgba(118, 212, 186, 0.12)');
     auroraGrad.addColorStop(0.68, 'rgba(255, 216, 138, 0.11)');
     auroraGrad.addColorStop(1, 'rgba(98, 198, 176, 0.01)');
     ctx.fillStyle = auroraGrad;
     ctx.beginPath();
-    ctx.moveTo(-20, this.height * 0.14 + auroraShift * 0.4);
+    ctx.moveTo(-20, height * 0.14 + auroraShift * 0.4);
     ctx.bezierCurveTo(
-      this.width * 0.3, this.height * 0.05 + auroraShift,
-      this.width * 0.65, this.height * 0.24 - auroraShift,
-      this.width + 20, this.height * 0.11 + auroraShift * 0.5
+      width * 0.3, height * 0.05 + auroraShift,
+      width * 0.65, height * 0.24 - auroraShift,
+      width + 20, height * 0.11 + auroraShift * 0.5
     );
-    ctx.lineTo(this.width + 20, this.height * 0.28);
+    ctx.lineTo(width + 20, height * 0.28);
     ctx.bezierCurveTo(
-      this.width * 0.62, this.height * 0.36 - auroraShift * 0.5,
-      this.width * 0.32, this.height * 0.19 + auroraShift * 0.6,
-      -20, this.height * 0.27
+      width * 0.62, height * 0.36 - auroraShift * 0.5,
+      width * 0.32, height * 0.19 + auroraShift * 0.6,
+      -20, height * 0.27
     );
     ctx.closePath();
     ctx.fill();
@@ -828,8 +834,8 @@ export class TownScene {
       { x: 0.88, y: 0.28, r: 20, p: 3.9 },
     ];
     for (const b of bokehs) {
-      const bx = b.x * this.width;
-      const by = b.y * this.height + Math.sin(this.time * 0.6 + b.p) * 5;
+      const bx = b.x * width;
+      const by = b.y * height + Math.sin(this.time * 0.6 + b.p) * 5;
       const pulse = 0.08 + 0.05 * Math.sin(this.time * 0.9 + b.p);
       const bg = ctx.createRadialGradient(bx, by, 1, bx, by, b.r);
       bg.addColorStop(0, `rgba(255, 224, 148, ${(pulse * 1.4).toFixed(3)})`);
@@ -840,8 +846,8 @@ export class TownScene {
       ctx.fill();
     }
 
-    const moonX = this.width * 0.82;
-    const moonY = this.height * 0.12;
+    const moonX = width * 0.82;
+    const moonY = height * 0.12;
     const moonHalo = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, 64);
     moonHalo.addColorStop(0, 'rgba(255, 232, 162, 0.38)');
     moonHalo.addColorStop(0.55, 'rgba(255, 214, 130, 0.12)');
@@ -864,8 +870,8 @@ export class TownScene {
     for (let i = 0; i < this.stars.length; i++) {
       const s = this.stars[i];
       const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase));
-      const sx = s.nx * this.width;
-      const sy = s.ny * this.height;
+      const sx = s.nx * width;
+      const sy = s.ny * height;
       ctx.fillStyle = `rgba(255, 246, 220, ${alpha.toFixed(2)})`;
       if (i % 6 === 0) {
         const arm = s.r * 2.8;
@@ -888,7 +894,7 @@ export class TownScene {
     const cx = this.width * 0.5;
     const cy = this.height * 0.58;
     const rx = this.width * 0.47;
-    const ry = this.height * 0.27;
+    const ry = rx * 1.06;
 
     ctx.fillStyle = 'rgba(7, 11, 22, 0.45)';
     ctx.beginPath();

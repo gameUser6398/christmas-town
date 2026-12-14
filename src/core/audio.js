@@ -13,14 +13,14 @@ const VOICE_PROFILES = {
   whisper: { baseFreq: 560, range: 110, type: 'sine', duration: 0.042, gain: 0.055 },
 };
 
-// 本地音视频路径清单（已接入用户实录 m4a 彩蛋素材，缺失则无缝走合成兜底）
+// 本地音视频路径清单（电台使用原录音的响度统一版，失败时明确重试）
 export const MEDIA_ASSETS = {
   radioTracks: {
-    love_119: './assets/audio/love_119.m4a',
-    tokyo_miao: './assets/audio/tokyo_miao.m4a',
-    zaifeixing: './assets/audio/zaifeixing.m4a',
-    borrowed_cat: './assets/audio/borrowed_cat.m4a',
-    montagem_miau: './assets/audio/montagem_miau.m4a',
+    love_119: './assets/audio/leveled/love_119.m4a',
+    tokyo_miao: './assets/audio/leveled/tokyo_miao.m4a',
+    zaifeixing: './assets/audio/leveled/zaifeixing.m4a',
+    borrowed_cat: './assets/audio/leveled/borrowed_cat.m4a',
+    montagem_miau: './assets/audio/leveled/montagem_miau.m4a',
     get_a_guitar: './assets/audio/get_a_guitar.mp3',
   },
   windowVideo: './assets/video/window_scene.mp4',
@@ -36,6 +36,7 @@ class AudioEngine {
     this.radioStaticNodes = null;
     this.activeHtmlAudio = null;
     this.clipOffsets = new Map();
+    this.radioAudioCache = new Map();
     this.cancelPendingAudio = null;
     this.scheduledTimers = [];
   }
@@ -930,106 +931,99 @@ class AudioEngine {
     this.playMusicBoxNote(1046.5, 0.35, 0.9, 0.12);
   }
 
-  /**
-   * 通用本地音频短片段加载 + 合成兜底
-   * - 支持从指定 startSec 起播，精准截取高辨识度 4.6~5.2s 片段并做柔和淡入淡出
-   */
-  async playExternalWithFallback(url, fallbackSynthFn, { startSec = 0, maxPlayMs = 5000, continuePlayback = false } = {}) {
+  /** 预加载真实录音；不播放、不替换成合成曲。 */
+  preloadRadioTracks(urls) {
+    for (const url of urls) {
+      if (this.radioAudioCache.has(url)) continue;
+      const el = new Audio();
+      el.src = url;
+      el.preload = 'auto';
+      this.radioAudioCache.set(url, el);
+      el.load();
+    }
+  }
+
+  /** 在调频手势中立即调用 play，避免等待 canplay 后丢失播放授权。 */
+  playRadioRecording(url, { onEnded, onError, onPlaying, onWaiting } = {}) {
     this.stopExternalAudio();
-    if (this.muted) return { source: 'muted' };
-
+    let el = this.radioAudioCache.get(url);
+    if (!el) {
+      el = new Audio();
+      el.src = url;
+      el.preload = 'auto';
+      this.radioAudioCache.set(url, el);
+    }
+    el.muted = this.muted;
+    el.volume = 0.86;
+    el.clipKey = url;
+    this.activeHtmlAudio = el;
+    const offset = this.clipOffsets.get(url) || 0;
+    el.resumeApplied = offset === 0;
     return new Promise((resolve) => {
-      const audioEl = new Audio();
-      audioEl.src = url;
-      audioEl.preload = 'auto';
-      audioEl.muted = this.muted;
-      audioEl.volume = 0.02;
       let cancelled = false;
-      let started = false;
       let settled = false;
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        resolve(result);
-      };
-      const cancel = (source = 'cancelled') => {
+      let waitTimer = null;
+      const listeners = [];
+      const listen = (name, fn) => { el.addEventListener(name, fn); listeners.push([name, fn]); };
+      const current = () => !cancelled && this.activeHtmlAudio === el;
+      const finish = (result) => { if (!settled) { settled = true; resolve(result); } };
+      const cancel = () => {
         cancelled = true;
-        clearTimeout(timeout);
-        audioEl.pause();
-        finish({ source });
+        clearTimeout(waitTimer);
+        for (const [name, fn] of listeners) el.removeEventListener(name, fn);
+        el.pause();
+        finish({ source: 'cancelled' });
       };
-      const fallback = () => {
-        if (cancelled) return;
-        cancel('synth-fallback');
-        if (this.activeHtmlAudio === audioEl) this.activeHtmlAudio = null;
-        if (this.cancelPendingAudio === cancel) this.cancelPendingAudio = null;
-        if (typeof fallbackSynthFn === 'function') fallbackSynthFn(this);
-      };
-      const timeout = setTimeout(fallback, 1500);
       this.cancelPendingAudio = cancel;
-
-      const startClip = async () => {
-        if (cancelled || started) return;
-        started = true;
-        clearTimeout(timeout);
-        const duration = audioEl.duration;
-        let offset = continuePlayback ? (this.clipOffsets.get(url) || startSec) : startSec;
-        if (!Number.isFinite(duration) || offset >= duration - 0.5) offset = 0;
-        try { audioEl.currentTime = offset; } catch { offset = 0; }
-        audioEl.clipKey = continuePlayback ? url : null;
-        this.activeHtmlAudio = audioEl;
-        try {
-          await audioEl.play();
-          if (cancelled || this.activeHtmlAudio !== audioEl) return;
-          this._fadeInHtmlAudio(audioEl, 0.84, 180);
-          const remainingMs = Number.isFinite(duration) ? (duration - offset) * 1000 : maxPlayMs;
-          const clipMs = Math.min(maxPlayMs, remainingMs);
-          this._addTimer(() => {
-            if (this.activeHtmlAudio === audioEl) this._fadeOutHtmlAudio(audioEl, Math.min(650, clipMs / 2));
-          }, Math.max(0, clipMs - Math.min(650, clipMs / 2)));
-          finish({ source: 'local-file', audio: audioEl });
-        } catch { fallback(); }
+      const fail = () => {
+        if (!current()) return;
+        finish({ source: 'error' });
+        this.stopExternalAudio();
+        onError?.();
       };
-      audioEl.addEventListener('canplay', startClip, { once: true });
-      audioEl.addEventListener('error', fallback, { once: true });
-      audioEl.addEventListener('ended', () => {
-        if (this.activeHtmlAudio === audioEl) this.stopExternalAudio();
-      }, { once: true });
-      audioEl.load();
+      const waiting = () => {
+        if (!current()) return;
+        clearTimeout(waitTimer);
+        onWaiting?.();
+        // 给慢网加载时间，超时明确重试，绝不冒充原曲播放合成音。
+        waitTimer = setTimeout(fail, 12000);
+      };
+      const playing = () => {
+        if (!current()) return;
+        clearTimeout(waitTimer);
+        finish({ source: 'local-file', audio: el });
+        onPlaying?.();
+      };
+      const seek = () => {
+        if (!current()) return;
+        const position = Number.isFinite(el.duration) && offset >= el.duration ? 0 : offset;
+        try { el.currentTime = position; el.resumeApplied = true; } catch { /* loadedmetadata will retry */ }
+      };
+      listen('loadedmetadata', seek);
+      listen('playing', playing);
+      listen('waiting', waiting);
+      listen('stalled', waiting);
+      listen('error', fail);
+      listen('ended', () => {
+        if (!current()) return;
+        this.clipOffsets.set(url, 0);
+        this.stopExternalAudio();
+        onEnded?.();
+      });
+      if (el.error) el.load();
+      if (el.readyState >= 1) seek();
+      waiting();
+      try {
+        // 同步发起，Promise 仅用于确认结果；静音也建立播放会话，开声音即可恢复。
+        el.play().then(playing).catch(fail);
+      } catch { fail(); }
     });
   }
 
-  _fadeInHtmlAudio(audioEl, targetVol = 0.84, fadeMs = 180) {
-    const start = performance.now();
-    const step = (now) => {
-      if (this.activeHtmlAudio !== audioEl) return;
-      const t = Math.min(1, (now - start) / fadeMs);
-      audioEl.volume = Math.min(targetVol, targetVol * t);
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
-  _fadeOutHtmlAudio(audioEl, fadeMs = 500) {
-    const startVol = audioEl.volume;
-    const start = performance.now();
-    const step = (now) => {
-      if (this.activeHtmlAudio !== audioEl) return;
-      const t = Math.min(1, (now - start) / fadeMs);
-      audioEl.volume = Math.max(0, startVol * (1 - t));
-      if (t < 1) {
-        requestAnimationFrame(step);
-      } else {
-        this.stopExternalAudio();
-      }
-    };
-    requestAnimationFrame(step);
-  }
-
   stopExternalAudio() {
-    if (this.activeHtmlAudio?.clipKey) {
+    if (this.activeHtmlAudio?.clipKey && this.activeHtmlAudio.resumeApplied) {
       const el = this.activeHtmlAudio;
-      const next = el.ended || el.currentTime >= el.duration - 0.5 ? 0 : el.currentTime;
+      const next = el.ended ? 0 : el.currentTime;
       this.clipOffsets.set(el.clipKey, next);
     }
     if (this.cancelPendingAudio) {
