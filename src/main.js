@@ -13,6 +13,7 @@ import { mountRadioTheater } from './scenes/radioTheater.js';
 import { mountTreeTheater } from './scenes/treeTheater.js';
 import { mountWindowTheater } from './scenes/windowTheater.js';
 import { mountFinaleFallbackShow } from './scenes/finaleShow.js';
+import { prepareFinale } from './core/finaleCache.js';
 
 const dom = {
   topHud: document.getElementById('top-hud'),
@@ -60,6 +61,9 @@ const dom = {
   finaleVideoOverlay: document.getElementById('finale-video-overlay'),
   finaleVideoTag: document.getElementById('finale-video-tag'),
   finaleVideoPlayer: document.getElementById('finale-video-player'),
+  finaleBuffer: document.getElementById('finale-buffer'),
+  finalePercent: document.getElementById('finale-percent'),
+  btnStreamFinale: document.getElementById('btn-stream-finale'),
   finaleFallbackCanvas: document.getElementById('finale-fallback-canvas'),
   finaleVideoEndbar: document.getElementById('finale-video-endbar'),
   btnCloseFinaleVideo: document.getElementById('btn-close-finale-video'),
@@ -77,7 +81,12 @@ const FINALE_START_TIMEOUT_MS = 12000;
 let cleanupFinalePlayback = null;
 let finaleFlowBusy = false;
 
-// 同步静音状态（首屏打开网页时不提前加载音视频资源，避免首屏等待）
+// 开场即后台准备短片，不占用起飞进度条，也不阻塞玩家进入小镇。
+const finaleSrc = dom.finaleVideoPlayer?.getAttribute('data-src');
+const finaleCache = finaleSrc && dom.finaleBuffer && prepareFinale(finaleSrc, (percent) => {
+  dom.finalePercent.textContent = percent + '%';
+});
+
 audio.setMuted(store.getState().muted);
 updateAudioButton();
 
@@ -213,12 +222,31 @@ function openFinaleVideoPlayer() {
     return;
   }
 
-  const deferredSrc = videoEl.getAttribute?.('data-src');
-  if (deferredSrc && (!videoEl.getAttribute?.('src') || videoEl.error)) {
-    videoEl.setAttribute?.('src', deferredSrc);
-  }
-
   dom.finaleFallbackCanvas?.classList.add('hidden');
+  if (finaleCache && !finaleCache.source) {
+    videoEl.classList.add('hidden');
+    dom.finaleVideoTag.textContent = '✦ 嘘，别让他们发现！ ✦';
+    dom.finaleBuffer.classList.remove('hidden');
+    const cleanup = () => {
+      dom.finaleBuffer.classList.add('hidden');
+      cleanupFinalePlayback = null;
+    };
+    cleanupFinalePlayback = cleanup;
+    finaleCache.ready.then(() => {
+      if (cleanupFinalePlayback !== cleanup) return;
+      cleanup();
+      playFinaleSource(finaleCache.source);
+    });
+    return;
+  }
+  playFinaleSource(finaleCache?.source || videoEl.getAttribute('data-src'));
+}
+
+function playFinaleSource(source) {
+  const videoEl = dom.finaleVideoPlayer;
+  if (source !== videoEl.getAttribute('src') || videoEl.error) {
+    videoEl.setAttribute('src', source);
+  }
   videoEl.classList.remove('hidden');
   videoEl.muted = audio.isMuted ? audio.isMuted() : false;
   try {
@@ -234,6 +262,12 @@ function openFinaleVideoPlayer() {
   };
   const fallback = () => {
     stopFinaleMedia();
+    if (source !== finaleSrc && finaleCache) {
+      // 部分内置浏览器不能解码 Blob，先重试原始 MP4。
+      finaleCache.useNetwork();
+      playFinaleSource(finaleSrc);
+      return;
+    }
     startFallbackFinaleShow();
   };
   const startTimer = setTimeout(fallback, FINALE_START_TIMEOUT_MS);
@@ -266,6 +300,11 @@ function openFinaleVideoPlayer() {
 }
 
 async function closeFinaleVideoPlayer({ announceCompletion = true } = {}) {
+  if (finaleCache && !dom.finaleBuffer.classList.contains('hidden')) {
+    stopFinaleMedia();
+    dom.finaleVideoOverlay.classList.add('hidden');
+    return;
+  }
   const firstWatch = store.markFinaleVideoWatched ? store.markFinaleVideoWatched() : false;
   stopFinaleMedia();
   audio.stopAllMusic?.();
@@ -692,6 +731,11 @@ dom.btnReplayFinaleModal?.addEventListener('click', () => {
 dom.btnWatchFinaleVideo?.addEventListener('click', () => {
   audio.unlock();
   audio.playTap();
+  openFinaleVideoPlayer();
+});
+
+dom.btnStreamFinale?.addEventListener('click', () => {
+  finaleCache.useNetwork();
   openFinaleVideoPlayer();
 });
 

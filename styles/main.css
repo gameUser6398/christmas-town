@@ -2196,6 +2196,13 @@ body {
   justify-content: center;
 }
 
+.finale-buffer {
+  color: #ffe8ad;
+  text-align: center;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
 .finale-video-el {
   width: 100%;
   height: 100%;
