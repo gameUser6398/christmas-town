@@ -11,7 +11,7 @@ function setup(cache, response = video) {
   const requests = [], progress = [];
   let timeout;
   class TestURL extends URL {
-    static createObjectURL(blob) { assert.equal(blob, video); return 'blob:local'; }
+    static createObjectURL(blob) { assert.equal(blob, response); return 'blob:local'; }
     static revokeObjectURL() {}
   }
   class Request {
@@ -75,4 +75,15 @@ test('缓存读取长时间无响应或用户选择边下边看时，结束等�
   pending.useNetwork();
   await pending.ready;
   assert.equal(pending.source, src);
+});
+
+test('上次已缓存同一正片的高码率版本时，起飞无需再下载压缩版', async () => {
+  const original = { type: 'video/mp4', size: 24911714 };
+  const h = setup({
+    match: async key => key.endsWith('?v=7dfc7d9e04b9') ? { blob: async () => original } : null,
+  }, original);
+  const state = h.load();
+  await state.ready;
+  assert.equal(state.source, 'blob:local');
+  assert.equal(h.requests.length, 0);
 });

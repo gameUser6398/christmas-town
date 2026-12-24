@@ -1216,7 +1216,7 @@ class AudioEngine {
 
   /**
    * 点击「开启音效并起飞」后按需加载电台音乐资源，并通过回调实时驱动加载进度动画
-   * @param {{ onProgress?: (ratio: number) => void, timeoutMs?: number }} opts
+   * @param {{ onProgress?: (ratio: number, ready: number, total: number) => void, timeoutMs?: number }} opts
    */
   loadGameAudioOnStart(opts = {}) {
     const { onProgress, timeoutMs = 3400 } = opts;
@@ -1228,62 +1228,48 @@ class AudioEngine {
       MEDIA_ASSETS.radioTracks.montagem_miau,
     ].filter(Boolean);
 
-    if (typeof Audio !== 'function' || coreUrls.length === 0) {
-      onProgress?.(1);
-      return Promise.resolve();
-    }
-
-    let settledCount = 0;
     const total = coreUrls.length;
-    onProgress?.(0.08);
+    if (typeof Audio !== 'function' || !total) return Promise.resolve(false);
+    let ready = 0;
+    let settled = 0;
+    onProgress?.(0, 0, total);
 
     return new Promise((resolve) => {
-      let finished = false;
-      const doneAll = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(guardTimer);
-        onProgress?.(1);
-        resolve();
-      };
-
-      const guardTimer = setTimeout(doneAll, timeoutMs);
-
+      // 到时允许继续游戏，未就绪的音轨不能算作已加载。
+      const guardTimer = setTimeout(() => resolve(false), timeoutMs);
       coreUrls.forEach((url) => {
         let el = this.radioAudioCache.get(url);
         if (!el) {
           el = new Audio();
-          el.src = url;
           el.preload = 'auto';
+          el.src = url;
           this.radioAudioCache.set(url, el);
         }
 
-        if (el.readyState >= 2) {
-          settledCount += 1;
-          onProgress?.(Math.min(0.98, 0.08 + (settledCount / total) * 0.9));
-          if (settledCount >= total) doneAll();
-          return;
-        }
-
         let itemDone = false;
-        const markOne = () => {
+        const markOne = (event) => {
           if (itemDone) return;
           itemDone = true;
           el.removeEventListener?.('canplaythrough', markOne);
           el.removeEventListener?.('loadeddata', markOne);
           el.removeEventListener?.('error', markOne);
-          settledCount += 1;
-          onProgress?.(Math.min(0.98, 0.08 + (settledCount / total) * 0.9));
-          if (settledCount >= total) doneAll();
+          if (event?.type !== 'error' && el.readyState >= 2) {
+            ready++;
+            onProgress?.(ready / total, ready, total);
+          }
+          if (++settled === total) {
+            clearTimeout(guardTimer);
+            resolve(ready === total);
+          }
         };
-
+        if (el.readyState >= 2) return markOne();
         el.addEventListener?.('canplaythrough', markOne, { once: true });
         el.addEventListener?.('loadeddata', markOne, { once: true });
         el.addEventListener?.('error', markOne, { once: true });
         try {
           el.load?.();
         } catch {
-          markOne();
+          markOne({ type: 'error' });
         }
       });
     });

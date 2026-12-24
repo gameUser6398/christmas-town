@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>雪夜圣诞小镇 · 动物森友会风小剧场</title>
-  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/main.css?v=takeoff-2" />
 </head>
 <body>
   <div id="app-backdrop" aria-hidden="true">
@@ -146,12 +146,14 @@
         <button id="btn-start-journey" class="btn-clay btn-clay-red btn-start" type="button">
           ✨ 开启音效并起飞
         </button>
-        <div id="splash-loading-box" class="splash-loading-box hidden" aria-live="polite">
-          <div class="splash-load-track">
+        <div id="splash-loading-box" class="splash-loading-box hidden">
+          <p id="splash-load-text" class="splash-load-text" role="status">资源加载中…</p>
+          <div class="splash-load-track" aria-hidden="true">
             <div id="splash-load-fill" class="splash-load-fill"></div>
             <span id="splash-load-plane" class="splash-load-plane" aria-hidden="true">✈️</span>
           </div>
-          <p id="splash-load-text" class="splash-load-text">正在装载圣诞音乐与惊喜资源…</p>
+          <div class="splash-resource-row"><span>🎬 圣诞短片</span><span id="splash-video-status">0%</span></div>
+          <div class="splash-resource-row"><span>📻 小镇电台</span><span id="splash-audio-status">准备中…</span></div>
         </div>
         <p class="splash-note">纯触屏/鼠标互动 · 无需任何设备权限</p>
       </div>
@@ -259,6 +261,6 @@
     </div>
   </main>
 
-  <script type="module" src="./src/main.js?v=finale-cache-1"></script>
+  <script type="module" src="./src/main.js?v=takeoff-2"></script>
 </body>
 </html>

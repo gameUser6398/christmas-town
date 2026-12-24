@@ -13,7 +13,7 @@ import { mountRadioTheater } from './scenes/radioTheater.js';
 import { mountTreeTheater } from './scenes/treeTheater.js';
 import { mountWindowTheater } from './scenes/windowTheater.js';
 import { mountFinaleFallbackShow } from './scenes/finaleShow.js';
-import { prepareFinale } from './core/finaleCache.js';
+import { prepareFinale } from './core/finaleCache.js?v=e589eb9b8322';
 
 const dom = {
   topHud: document.getElementById('top-hud'),
@@ -42,6 +42,8 @@ const dom = {
   splashLoadFill: document.getElementById('splash-load-fill'),
   splashLoadPlane: document.getElementById('splash-load-plane'),
   splashLoadText: document.getElementById('splash-load-text'),
+  splashVideoStatus: document.getElementById('splash-video-status'),
+  splashAudioStatus: document.getElementById('splash-audio-status'),
 
   settingsModal: document.getElementById('settings-modal'),
   modalTitleHeading: document.getElementById('modal-title-heading'),
@@ -81,11 +83,8 @@ const FINALE_START_TIMEOUT_MS = 12000;
 let cleanupFinalePlayback = null;
 let finaleFlowBusy = false;
 
-// 开场即后台准备短片，不占用起飞进度条，也不阻塞玩家进入小镇。
 const finaleSrc = dom.finaleVideoPlayer?.getAttribute('data-src');
-const finaleCache = finaleSrc && dom.finaleBuffer && prepareFinale(finaleSrc, (percent) => {
-  dom.finalePercent.textContent = percent + '%';
-});
+let finaleCache = null;
 
 audio.setMuted(store.getState().muted);
 updateAudioButton();
@@ -522,57 +521,62 @@ async function returnToTown() {
 // 事件绑定
 // =========================================================
 
-// 开场门扉（点击后解锁音频 + 显示小飞机装载动画并按需加载资源 -> 剪影入场）
+// 给提示和剪影转场预留约 1.5 秒。超过等待上限时，保留后台下载。
+const TAKEOFF_WAIT_MS = 8200;
+function updateVideoProgress(percent, loaded, total) {
+  dom.finalePercent.textContent = percent + '%';
+  dom.splashLoadFill.style.width = percent + '%';
+  dom.splashLoadPlane.style.left = percent + '%';
+  const mb = bytes => (bytes / 1000000).toFixed(1);
+  dom.splashVideoStatus.textContent = total
+    ? `${mb(loaded)} / ${mb(total)} MB · ${percent}%`
+    : `${percent}%`;
+}
+
 let startJourneyBusy = false;
 dom.btnStartJourney.addEventListener('click', async () => {
   if (startJourneyBusy) return;
   startJourneyBusy = true;
 
+  dom.btnStartJourney.classList.add('hidden');
+  dom.splashLoadingBox.classList.remove('hidden');
+  dom.splashEmblem.classList.add('is-loading');
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const visible = delay(1100);
+  let timer;
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(resolve, TAKEOFF_WAIT_MS);
+  });
+
   audio.unlock();
   audio.playDoorChime();
 
-  dom.btnStartJourney.classList.add('hidden');
-  dom.splashLoadingBox?.classList.remove('hidden');
-  dom.splashEmblem?.classList.add('is-loading');
-
-  let targetRatio = 0.12;
-  let shownRatio = 0.06;
-  let animDone = false;
-
-  const updateLoadBar = (r) => {
-    const pct = Math.max(6, Math.min(100, Math.round(r * 100)));
-    if (dom.splashLoadFill) dom.splashLoadFill.style.width = `${pct}%`;
-    if (dom.splashLoadPlane) dom.splashLoadPlane.style.left = `${pct}%`;
-    if (dom.splashLoadText) {
-      dom.splashLoadText.textContent =
-        pct >= 100 ? '✨ 圣诞惊喜装载完毕，准备起飞！' : `✈️ 正在装载圣诞音乐与小镇资源… ${pct}%`;
+  // 短片与五个电台录音并行。飞机的位置只跟随短片实际下载字节数。
+  if (finaleSrc) finaleCache = prepareFinale(finaleSrc, updateVideoProgress);
+  const videoTask = finaleCache?.ready.then(() => {
+    if (finaleCache.source.startsWith('blob:')) {
+      updateVideoProgress(100);
+      dom.splashVideoStatus.textContent = '已就绪 · 100%';
+    } else {
+      dom.splashVideoStatus.textContent = '稍后在线播放';
     }
-  };
-  updateLoadBar(shownRatio);
+  });
+  let radioReady = false;
+  const audioTask = audio.loadGameAudioOnStart?.({
+    onProgress: (ratio, ready, total) => {
+      radioReady = ratio === 1;
+      dom.splashAudioStatus.textContent = radioReady ? '已就绪' :
+        total ? `${ready} / ${total} 首` : '准备中…';
+    },
+    timeoutMs: TAKEOFF_WAIT_MS,
+  });
 
-  const smoothTick = () => {
-    if (animDone) return;
-    shownRatio += (targetRatio - shownRatio) * 0.24;
-    updateLoadBar(shownRatio);
-    requestAnimationFrame(smoothTick);
-  };
-  requestAnimationFrame(smoothTick);
-
-  const minAnimWait = new Promise((r) => setTimeout(r, 720));
-  const loadTask =
-    typeof audio.loadGameAudioOnStart === 'function'
-      ? audio.loadGameAudioOnStart({
-          onProgress: (ratio) => {
-            targetRatio = Math.max(targetRatio, ratio);
-          },
-          timeoutMs: 3400,
-        })
-      : Promise.resolve();
-
-  await Promise.all([loadTask, minAnimWait]);
-  animDone = true;
-  updateLoadBar(1);
-  await new Promise((r) => setTimeout(r, 140));
+  await Promise.all([visible, Promise.race([Promise.all([videoTask, audioTask]), deadline])]);
+  clearTimeout(timer);
+  const pending = finaleCache && !finaleCache.source;
+  if (!radioReady) dom.splashAudioStatus.textContent = '进入小镇后按需加载';
+  dom.splashLoadText.textContent = pending ? '先起飞，短片继续下载中…' : '准备起飞！';
+  await delay(pending ? 550 : 300);
 
   dom.splashOverlay.classList.add('closing');
   await transitions.iris('tree', () => {

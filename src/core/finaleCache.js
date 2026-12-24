@@ -1,10 +1,10 @@
 // 只缓存本游戏的完整正片。更换成片时同步更新版本和字节数。
-const VERSION = '7dfc7d9e04b9';
-const VIDEO_BYTES = 24911714;
+const VERSION = 'e589eb9b8322';
+const VIDEO_BYTES = 6739032;
 const CACHE_NAME = 'christmas-town-finale';
 
-function completeVideo(blob) {
-  return blob?.size === VIDEO_BYTES && blob.type.split(';')[0] === 'video/mp4';
+function completeVideo(blob, expectedBytes = VIDEO_BYTES) {
+  return blob?.size === expectedBytes && blob.type.split(';')[0] === 'video/mp4';
 }
 
 export function prepareFinale(src, onProgress) {
@@ -40,6 +40,14 @@ export function prepareFinale(src, onProgress) {
       const hit = await cache?.match(key);
       const blob = await hit?.blob();
       if (completeVideo(blob)) return blob;
+      // 同一部短片的旧版已完整缓存在本机时，沿用它，无需再次下载。
+      if (cache) {
+        const previous = new URL(key);
+        previous.searchParams.set('v', '7dfc7d9e04b9');
+        const old = await cache.match(previous.href);
+        const original = await old?.blob();
+        if (completeVideo(original, 24911714)) return original;
+      }
     } catch {
       // 无痕模式或存储受限时，仍可在当前页面使用完整视频。
     }
@@ -52,7 +60,7 @@ export function prepareFinale(src, onProgress) {
       request.responseType = 'blob';
       request.onprogress = ({ loaded }) => {
         resetTimer();
-        onProgress(Math.min(99, Math.floor(loaded * 100 / VIDEO_BYTES)));
+        onProgress(Math.min(99, Math.floor(loaded * 100 / VIDEO_BYTES)), loaded, VIDEO_BYTES);
       };
       request.onloadend = () => resolve(request.status === 200 ? request.response : null);
       request.send();

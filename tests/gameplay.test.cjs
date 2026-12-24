@@ -683,3 +683,58 @@ test('细节润色：小鼓手通关自由敲鼓首次触发时弹出小企鹅�
   assert.equal(toasts[0].opts.speaker,'小企鹅');
   unmount();
 });
+
+test('电台进度仅统计可播放的录音，错误与超时不会把进度补至 100%',async()=>{
+  const h=harness('src/core/audio.js','audio',{Audio:FakeAudio});
+  const counts=[];
+  const pending=h.api.audio.loadGameAudioOnStart({
+    timeoutMs:8200,onProgress:(_,ready,total)=>counts.push([ready,total]),
+  });
+  const tracks=[...h.api.audio.radioAudioCache.values()];
+  tracks[0].readyState=2;
+  tracks[0].emit('loadeddata');
+  tracks[0].emit('canplaythrough');
+  tracks[1].emit('error');
+  h.runTimer(8200);
+  assert.equal(await pending,false);
+  assert.deepEqual(counts,[[0,5],[1,5]]);
+});
+
+test('点击起飞才准备短片，等待到期按真实进度进镇，缓存完成后仍可本地播放',async()=>{
+  const base=harness('src/core/storage.js','ProgressStore,THEATER_META,THEATER_ORDER');
+  const video=base.e('#finale-video-player');
+  video.setAttribute('data-src','./film.mp4');
+  video.play=()=>Promise.resolve();
+  const state={source:null};
+  let finish,loads=0;
+  state.ready=new Promise(resolve=>{finish=resolve;});
+  const h=harness('src/main.js','TAKEOFF_WAIT_MS,openFinaleVideoPlayer',{
+    ...base.api, store:new base.api.ProgressStore(),eggListMarkup:()=>'',
+    TownScene:class{resize(){}},
+    document:{getElementById:id=>base.e('#'+id)},
+    transitions:{iris:async(_,mid)=>mid()},
+    prepareFinale:(src,progress)=>{
+      assert.equal(src,'./film.mp4');
+      loads++;progress(40,2000000,5000000);return state;
+    },
+  });
+  assert.equal(loads,0);
+  base.e('#btn-start-journey').fire('click');
+  base.e('#btn-start-journey').fire('click');
+  assert.equal(loads,1);
+  assert.equal(base.e('#splash-load-fill').style.width,'40%');
+  assert.match(base.e('#splash-video-status').textContent,/2.0 .*5.0 MB.*40%/);
+  h.runTimer(1100);
+  h.runTimer(h.api.TAKEOFF_WAIT_MS);
+  await new Promise(setImmediate);
+  assert.match(base.e('#splash-load-text').textContent,/继续下载/);
+  h.runTimer(550);
+  await new Promise(setImmediate);
+  assert.ok(base.e('#splash-overlay').classList.contains('hidden'));
+  assert.equal(base.e('#splash-load-fill').style.width,'40%');
+  state.source='blob:film';finish();
+  await new Promise(setImmediate);
+  assert.equal(base.e('#splash-load-fill').style.width,'100%');
+  h.api.openFinaleVideoPlayer();
+  assert.equal(video.getAttribute('src'),'blob:film');
+});
