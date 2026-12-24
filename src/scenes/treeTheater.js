@@ -30,7 +30,7 @@ const SOUVENIR_HOOKS = [
     emoji: '🥁',
     title: '小企鹅送的祝福',
     source: '来自 圣诞小鼓手',
-    blessing: '圣诞快乐！祝你耳机里总播着喜欢的歌，下次去想去的城市，一路都是好天气～',
+    blessing: '圣诞快乐！祝你耳机里总播着喜欢的歌，也能稳稳找准属于自己的节奏～',
     relX: -0.34,
     relY: 0.44,
   },
@@ -46,15 +46,15 @@ const SOUVENIR_HOOKS = [
   {
     ornamentId: 'tree_star', emoji: '⭐', title: '小白熊送的树顶星',
     source: '来自 许愿圣诞树',
-    blessing: '今年的小快乐和好心情，都先帮你挂在树上存起来啦～',
+    blessing: '圣诞快乐！愿你珍藏闪闪发光的人生片段，收获满满的温暖回忆～',
     relX: -0.45, relY: 0.32,
   },
   {
     ornamentId: 'plane',
     emoji: '✈️',
-    title: '柴犬机长送的祝福',
+    title: '柴犬机长的飞行纪念',
     source: '来自 圣诞夜飞行机长',
-    blessing: 'Merry Christmas! 今晚的圣诞派送圆满完成啦～祝你下一趟旅程一路晴天，永远顺风～',
+    blessing: '呼～今晚的圣诞派送圆满收工！汪呜，要是天天飞得都这么顺利该多好呀～',
     relX: 0.45,
     relY: 0.24,
   },
@@ -409,8 +409,9 @@ export function mountTreeTheater({
           <div class="apple-gift-pill">🍎 冬夜平安果 · 愿你岁岁平安</div>
           <h3 class="formal-card-heading">2026 Merry Christmas.</h3>
           <p class="formal-card-body">
-            这一年辛苦啦。忙里偷闲的圣诞夜，送你一颗藏在雪夜礼盒里的平安果，希望你手里有热饮、耳机里有喜欢的歌。<br /><br />
-            祝你平平安安，接下来的日子轻松自在，想去的地方都能顺利出发，一路都是好天气。
+            这一年辛苦啦~<br />
+            忙里偷闲的圣诞夜，送你一颗藏在雪夜礼盒里的平安果。<br /><br />
+            祝你平平安安，想去的地方都能顺利出发，一路都是好天气！
           </p>
           <button class="btn-clay btn-clay-red btn-sm" id="btn-close-memory" type="button">收好平安果礼盒</button>
         </div>
@@ -455,7 +456,7 @@ export function mountTreeTheater({
     await dialogue.say(
       [
         '挂得很有自己的风格嘛！（歪歪扭扭也超可爱）',
-        '圣诞快乐！今年的小快乐和好心情，都先帮你挂在树上存起来啦～',
+        '圣诞快乐！愿你珍藏闪闪发光的人生片段，收获满满的温暖回忆～',
       ],
       { speaker: '小白熊', voice: 'shiba', speed: 40 }
     );

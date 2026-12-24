@@ -122,9 +122,9 @@ async function runBearBossDispatchSequence({ isReplayBanner = false } = {}) {
     audio.playRadioDispatchBeep?.();
     await dialogue.say(
       [
-        '呼～小镇各个角落的圣诞派送圆满完成啦！（右上角 ⚙️ 设置里已经记下了小镇的 5 个隐藏小秘密哦～）',
-        '嘀嘀——等等！机舱无线电响了，「熊先生商会 · 圣诞加急派单」正式发来——这下真要开始加班啦！',
-        '我这就把打工章章们空运过来给小镇喷涂圣诞彩墨，快点击派单接收空投吧！',
+        '呼～刚刚还感叹今晚飞得顺顺利利呢！（右上角 ⚙️ 设置里已经记下了小镇的 5 个隐藏小秘密哦～）',
+        '嘀嘀——咦？机舱无线电突然响了，收到一份神秘的「熊先生商会 · 圣诞加急派单」！',
+        '原来还有一群小章鱼正等着空运来小镇喷涂圣诞彩墨呢，快点击派单接收空投吧！',
       ],
       { speaker: '柴犬机长', voice: 'shiba', speed: 38 }
     );
@@ -154,7 +154,7 @@ function closeDispatchOverlay({ showLaterToast = false } = {}) {
   updateProgressUI();
   if (showLaterToast) {
     dialogue.toast?.(
-      '「熊先生商会 · 圣诞加急派单」就在地图下方与右上角 ⚙️ 设置里待命啦，随时点它开启加班高潮！',
+      '「熊先生商会 · 圣诞加急派单」就在地图下方与右上角 ⚙️ 设置里待命啦，随时点它接收彩墨空投！',
       { speaker: '柴犬机长', voice: 'shiba', holdMs: 5200 }
     );
   }
@@ -280,7 +280,7 @@ async function closeFinaleVideoPlayer({ announceCompletion = true } = {}) {
   if (announceCompletion) {
     dialogue.toast?.(
       firstWatch
-        ? '打工达标！章章们把圣诞夜彻底点热啦～去许愿圣诞树多戳戳小白熊还有隐藏惊喜，右上角 ⚙️ 里也藏着 5 个小镇秘密！'
+        ? '空投任务圆满达成！章章们把圣诞夜彻底点热啦～去许愿圣诞树多戳戳小白熊还有隐藏惊喜，右上角 ⚙️ 里也藏着 5 个小镇秘密！'
         : '圣诞特别短片重温完毕！右上角 ⚙️ 设置与地图入口随时都能再看哦～',
       { speaker: '柴犬机长', voice: 'shiba', holdMs: 6000 }
     );

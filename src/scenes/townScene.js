@@ -502,10 +502,10 @@ export class TownScene {
       duration: 9.0,
       fireworks: [],
       nextBurst: 0.8,
-      bannerText: 'Merry Christmas! 今晚的圣诞派送圆满完成啦～祝你下一趟旅程一路晴天，永远顺风～',
+      bannerText: '呼～今晚的圣诞派送圆满收工！汪呜，要是天天飞得都这么顺利该多好呀～',
     };
 
-    dialogue.toast('Merry Christmas! 今晚的圣诞派送圆满完成啦～祝你下一趟旅程一路晴天，永远顺风～', {
+    dialogue.toast('呼～今晚的圣诞派送圆满收工！汪呜，要是天天飞得都这么顺利该多好呀～', {
       speaker: '柴犬机长',
       voice: 'shiba',
       speed: 36,
@@ -1821,7 +1821,7 @@ export class TownScene {
     ctx.fillText('Merry Christmas!', x, y + 34);
     ctx.font = '13px "PingFang SC", sans-serif';
     ctx.fillStyle = '#5a4934';
-    ctx.fillText('各个温暖角落都点亮啦，今晚的圣诞派送圆满完成', x, y + 60);
+    ctx.fillText('各个温暖角落都点亮啦 · 今晚派送圆满收工', x, y + 60);
     ctx.restore();
   }
 

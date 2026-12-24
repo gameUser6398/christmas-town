@@ -168,8 +168,9 @@ export function mountWindowTheater({
           <div class="apple-gift-pill">🍎 冬夜平安果 · 愿你岁岁平安</div>
           <h2 class="formal-card-heading">2026 Merry Christmas.</h2>
           <p class="formal-card-body">
-            这一年辛苦啦。忙里偷闲的圣诞夜，送你一颗藏在雪夜礼盒里的平安果，希望你手里有热饮、耳机里有喜欢的歌。<br /><br />
-            祝你平平安安，接下来的日子轻松自在，想去的地方都能顺利出发，一路都是好天气。
+            这一年辛苦啦~<br />
+            忙里偷闲的圣诞夜，送你一颗藏在雪夜礼盒里的平安果。<br /><br />
+            祝你平平安安，想去的地方都能顺利出发，一路都是好天气！
           </p>
           <div class="formal-card-footer">🎁 平安果礼盒已收藏至小镇的许愿圣诞树 · 随时可再次打开</div>
           <div class="finish-actions">
