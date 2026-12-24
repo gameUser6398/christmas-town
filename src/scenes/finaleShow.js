@@ -51,9 +51,9 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
   }));
 
   const octos = [
-    { id: 0, color: '#ff4d6d', homeNx: 0.24, homeNy: 0.73, delay: 0.85 },
-    { id: 1, color: '#ffd166', homeNx: 0.5, homeNy: 0.77, delay: 1.15 },
-    { id: 2, color: '#2ec4b6', homeNx: 0.76, homeNy: 0.73, delay: 1.45 },
+    { id: 0, color: '#ff4d6d', homeNx: 0.22, homeNy: 0.65, delay: 0.85 },
+    { id: 1, color: '#ffd166', homeNx: 0.5, homeNy: 0.665, delay: 1.15 },
+    { id: 2, color: '#2ec4b6', homeNx: 0.78, homeNy: 0.65, delay: 1.45 },
   ];
 
   const inkDroplets = [];
@@ -131,18 +131,87 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
     scheduleSoundtrack();
   }
 
+  /**
+   * 计算雪地喷涂 "Merry Christmas!" 进度与当前笔刷坐标（4.2s ~ 9.6s 从左到右分两行喷在前景雪地上）
+   */
+  function getSnowGraffitiProgress() {
+    return clamp((elapsed - 4.2) / 5.4, 0, 1);
+  }
+
+  function getSnowGraffitiCursor(prog) {
+    const line1Y = height * 0.742;
+    const line2Y = height * 0.814;
+    if (prog <= 0.42) {
+      const t = prog / 0.42;
+      return {
+        x: lerp(width * 0.28, width * 0.72, t),
+        y: line1Y + Math.sin(t * Math.PI * 5) * 2.5,
+        color: '#ff4d6d',
+      };
+    }
+    const t = (prog - 0.42) / 0.58;
+    return {
+      x: lerp(width * 0.17, width * 0.83, t),
+      y: line2Y + Math.sin(t * Math.PI * 7) * 2.5,
+      color: t < 0.52 ? '#2ec4b6' : '#f59e0b',
+    };
+  }
+
+  function getOctoLivePos(o) {
+    const bx = o.homeNx * width;
+    const by = o.homeNy * height;
+    // 喷字阶段让对应颜色的章章小跑跟进笔刷位置，在文字后上方往雪地上喷涂彩墨
+    if (elapsed >= 4.1 && elapsed <= 10.0) {
+      const prog = getSnowGraffitiProgress();
+      const cur = getSnowGraffitiCursor(prog);
+      const activeId = prog <= 0.42 ? 0 : prog <= 0.72 ? 2 : 1;
+      if (o.id === activeId) {
+        const blend = elapsed < 4.45 ? (elapsed - 4.1) / 0.35 : elapsed > 9.6 ? (10.0 - elapsed) / 0.4 : 1;
+        const k = clamp(blend, 0, 1);
+        const targetX = clamp(cur.x - 12, width * 0.15, width * 0.85);
+        const targetY = height * 0.668;
+        return { x: lerp(bx, targetX, k), y: lerp(by, targetY, k) };
+      }
+    }
+    return { x: bx, y: by };
+  }
+
   function spawnInkArc() {
+    const prog = getSnowGraffitiProgress();
+    const sprayingText = elapsed >= 4.2 && elapsed <= 9.65 && Math.random() < 0.7;
+
+    if (sprayingText) {
+      const cur = getSnowGraffitiCursor(prog);
+      const activeIdx = prog <= 0.42 ? 0 : prog <= 0.72 ? 2 : 1;
+      const shooter = octos[activeIdx];
+      const pos = getOctoLivePos(shooter);
+      inkDroplets.push({
+        sx: pos.x,
+        sy: pos.y - 8,
+        tx: cur.x + (Math.random() - 0.5) * 14,
+        ty: cur.y + (Math.random() - 0.5) * 7,
+        t: 0,
+        dur: 0.26 + Math.random() * 0.09,
+        color: cur.color,
+        r: 4.2 + Math.random() * 2.6,
+        onTree: false,
+        isTextSpray: true,
+      });
+      return;
+    }
+
     const shooter = octos[Math.floor(Math.random() * octos.length)];
-    const sx = shooter.homeNx * width;
-    const sy = shooter.homeNy * height - 14;
-    const toTree = Math.random() < 0.62;
+    const pos = getOctoLivePos(shooter);
+    const sx = pos.x;
+    const sy = pos.y - 14;
+    const toTree = Math.random() < 0.78;
     const tx = toTree
       ? width * (0.5 + (Math.random() - 0.5) * 0.24)
-      : width * (0.16 + Math.random() * 0.68);
+      : width * (0.12 + Math.random() * 0.76);
     const ty = toTree
-      ? height * (0.31 + Math.random() * 0.28)
-      : height * (0.66 + Math.random() * 0.18);
-    const dur = 0.52 + Math.random() * 0.18;
+      ? height * (0.26 + Math.random() * 0.28)
+      : height * (0.61 + Math.random() * 0.07);
+    const dur = 0.5 + Math.random() * 0.18;
     inkDroplets.push({
       sx,
       sy,
@@ -151,8 +220,9 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       t: 0,
       dur,
       color: shooter.color,
-      r: 5 + Math.random() * 3.5,
+      r: 4.8 + Math.random() * 3.2,
       onTree: toTree,
+      isTextSpray: false,
     });
   }
 
@@ -205,11 +275,11 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       const d = inkDroplets[i];
       d.t += dt / d.dur;
       if (d.t >= 1) {
-        if (snowSplats.length < 44) {
+        if (!d.isTextSpray && snowSplats.length < 34) {
           snowSplats.push({
             x: d.tx,
             y: d.ty,
-            r: (d.onTree ? 6.5 : 10.5) + Math.random() * 5,
+            r: (d.onTree ? 6.5 : 9) + Math.random() * 4,
             color: d.color,
             onTree: d.onTree,
             born: elapsed,
@@ -417,6 +487,128 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
     ctx.restore();
   }
 
+  /**
+   * 在前景雪地上绘制由章章们实时喷涂出来的果冻彩墨街头涂鸦字 "Merry Christmas!"
+   */
+  function drawSnowMerryChristmasGraffiti() {
+    const prog = getSnowGraffitiProgress();
+    if (prog <= 0.005) return;
+
+    const line1Prog = clamp(prog / 0.42, 0, 1);
+    const line2Prog = clamp((prog - 0.42) / 0.58, 0, 1);
+
+    const cx = width * 0.5;
+    const line1Y = height * 0.742;
+    const line2Y = height * 0.814;
+    const size1 = Math.round(Math.min(width * 0.112, height * 0.064, 40));
+    const size2 = Math.round(Math.min(width * 0.104, height * 0.059, 37));
+
+    // 围绕雪地涂鸦字的伴生果冻小墨点（随喷涂进度逐颗绽开）
+    const accentDots = [
+      { at: 0.08, x: cx - size1 * 1.95, y: line1Y - 8, r: 5.0, c: '#ffd166' },
+      { at: 0.24, x: cx - size1 * 0.35, y: line1Y - size1 * 0.52, r: 3.6, c: '#2ec4b6' },
+      { at: 0.4, x: cx + size1 * 1.92, y: line1Y - 3, r: 5.4, c: '#ff4d6d' },
+      { at: 0.54, x: cx - size2 * 2.95, y: line2Y + 4, r: 5.2, c: '#2ec4b6' },
+      { at: 0.76, x: cx + size2 * 0.5, y: line2Y + size2 * 0.44, r: 4.0, c: '#ff4d6d' },
+      { at: 0.96, x: cx + size2 * 2.98, y: line2Y - 5, r: 5.8, c: '#ffd166' },
+    ];
+    for (const d of accentDots) {
+      if (prog >= d.at) {
+        const pop = clamp((prog - d.at) / 0.08, 0, 1);
+        drawJellyBlob(d.x, d.y, d.r * pop, d.c, 0.9, 0.68);
+      }
+    }
+
+    const drawInkWord = (word, y, fontSize, revealRatio, mainGradStops, strokeCol, tiltRad) => {
+      if (revealRatio <= 0) return;
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.rotate(tiltRad);
+      // 俯视雪地透视微压扁质感
+      ctx.scale(1, 0.86);
+
+      const clipHalfW = width * 0.46;
+      const revealRight = -clipHalfW + clipHalfW * 2 * revealRatio;
+      ctx.beginPath();
+      ctx.rect(-clipHalfW, -fontSize * 1.15, revealRight + clipHalfW, fontSize * 2.3);
+      ctx.clip();
+
+      ctx.font = `900 ${fontSize}px "Arial Rounded MT Bold", "PingFang SC", Georgia, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // 1) 积雪融化凹陷浅阴影（让彩墨真正贴合嵌在雪地表面）
+      ctx.strokeStyle = 'rgba(150, 172, 202, 0.68)';
+      ctx.lineWidth = fontSize * 0.34;
+      ctx.strokeText(word, 0, 3.5);
+
+      // 2) 奶油雪边厚描边（圆润街头喷漆立体感）
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = fontSize * 0.27;
+      ctx.strokeText(word, 0, 0);
+
+      // 3) 饱满果冻彩墨渐变填充
+      const grad = ctx.createLinearGradient(-clipHalfW * 0.75, -fontSize * 0.4, clipHalfW * 0.75, fontSize * 0.4);
+      mainGradStops.forEach(([stop, col]) => grad.addColorStop(stop, col));
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = fontSize * 0.08;
+      ctx.strokeText(word, 0, 0);
+      ctx.fillText(word, 0, 0);
+
+      // 4) 果冻墨水表面晶莹高光层
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-clipHalfW, -fontSize * 0.56, clipHalfW * 2, fontSize * 0.42);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillText(word, -0.8, -1.5);
+      ctx.restore();
+
+      ctx.restore();
+    };
+
+    // 第一行雪地彩墨：莓果圣诞红 × 暖橙金 "Merry"
+    drawInkWord(
+      'Merry',
+      line1Y,
+      size1,
+      line1Prog,
+      [
+        [0, '#ff4d6d'],
+        [0.55, '#ff6b6b'],
+        [1, '#f59e0b'],
+      ],
+      '#fff9eb',
+      -0.032
+    );
+
+    // 第二行雪地彩墨：荧光松绿 × 香槟金 × 圣诞红 "Christmas!"
+    drawInkWord(
+      'Christmas!',
+      line2Y,
+      size2,
+      line2Prog,
+      [
+        [0, '#1fb8a9'],
+        [0.48, '#2ec4b6'],
+        [0.78, '#f59e0b'],
+        [1, '#ff4d6d'],
+      ],
+      '#fff9eb',
+      -0.018
+    );
+
+    // 正在喷涂时的湿润彩墨笔刷溅花光点
+    if (prog > 0.01 && prog < 0.99) {
+      const cur = getSnowGraffitiCursor(prog);
+      const pulse = 1 + Math.sin(elapsed * 24) * 0.25;
+      drawJellyBlob(cur.x, cur.y, 6.0 * pulse, cur.color, 0.94, 0.72);
+    }
+  }
+
   function drawPlaneFlyby() {
     if (elapsed > 3.5) return;
     const p = elapsed / 3.2;
@@ -475,8 +667,8 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       drawJellyBlob(f.x, f.y, f.r, f.color, clamp(f.life / f.maxLife, 0, 1), 1);
     }
 
-    // 2. 积雪广场
-    const groundY = height * 0.66;
+    // 2. 积雪广场（留出宽阔洁白的前景雪地供章章们喷涂 Merry Christmas!）
+    const groundY = height * 0.615;
     ctx.fillStyle = '#f6f2ea';
     ctx.beginPath();
     ctx.moveTo(0, groundY + 12);
@@ -486,7 +678,7 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
     ctx.closePath();
     ctx.fill();
 
-    // 雪地上的果冻彩墨斑点
+    // 雪地后方点缀的果冻彩墨斑点
     for (const sp of snowSplats) {
       if (!sp.onTree) {
         drawJellyBlob(sp.x, sp.y, sp.r, sp.color, 0.82, 0.52);
@@ -497,7 +689,7 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
 
     // 3. 广场中央大圣诞树（随喷墨进度层层点亮）
     const litProgress = clamp((elapsed - 3.6) / 6.2, 0, 1);
-    drawPlazaTree(width * 0.5, groundY + 10, litProgress);
+    drawPlazaTree(width * 0.5, groundY + 8, litProgress);
 
     for (const sp of snowSplats) {
       if (sp.onTree) {
@@ -505,16 +697,17 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       }
     }
 
-    // 4. 小飞机空投 + 三只圣诞打工章章
+    // 4. 小飞机空投 + 三只圣诞打工章章（边跳边往前景雪地上喷字！）
     drawPlaneFlyby();
 
     for (const o of octos) {
       if (elapsed < o.delay) continue;
       const dropT = clamp((elapsed - o.delay) / 1.35, 0, 1);
-      const x = o.homeNx * width;
+      const livePos = getOctoLivePos(o);
+      const x = livePos.x;
       const startY = height * 0.19;
-      const endY = o.homeNy * height;
-      const y = lerp(startY, endY, 1 - Math.pow(1 - dropT, 2));
+      const endY = livePos.y;
+      const y = dropT < 1 ? lerp(startY, endY, 1 - Math.pow(1 - dropT, 2)) : endY;
 
       if (dropT < 1) {
         // 迷你降落伞
@@ -535,10 +728,14 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       drawCuteOctoling(x, y, o.color, o.id * 1.7);
     }
 
-    // 5. 飞行中的彩墨弧线水珠
+    // 4.5 前景雪地上的果冻彩墨大字 "Merry Christmas!"
+    drawSnowMerryChristmasGraffiti();
+
+    // 5. 飞行中的彩墨弧线水珠（落向圣诞树与雪地涂鸦笔刷处）
     for (const d of inkDroplets) {
       const x = lerp(d.sx, d.tx, d.t);
-      const y = lerp(d.sy, d.ty, d.t) - Math.sin(d.t * Math.PI) * 68;
+      const arcLift = d.isTextSpray ? 28 : 68;
+      const y = lerp(d.sy, d.ty, d.t) - Math.sin(d.t * Math.PI) * arcLift;
       drawJellyBlob(x, y, d.r, d.color, 0.94, 1);
     }
 
@@ -552,20 +749,17 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       ctx.fill();
     }
 
-    // 7. 结尾祝福标题与熊先生商会「圣诞达标 CLEAR!」印章
-    if (elapsed >= 10.6) {
-      const titleA = clamp((elapsed - 10.6) / 0.7, 0, 1);
+    // 7. 顶部庆典小副标与底部熊先生商会「圣诞达标 CLEAR!」盖章（与雪地大字上下呼应不遮挡）
+    if (elapsed >= 10.2) {
+      const titleA = clamp((elapsed - 10.2) / 0.7, 0, 1);
       ctx.save();
       ctx.globalAlpha = titleA;
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff9e6';
-      ctx.shadowColor = 'rgba(12, 19, 34, 0.65)';
-      ctx.shadowBlur = 12;
-      ctx.font = '900 26px Georgia, "Songti SC", serif';
-      ctx.fillText('Merry Christmas!', width * 0.5, height * 0.16);
-      ctx.font = '700 13px "PingFang SC", system-ui, sans-serif';
-      ctx.fillStyle = '#ffd166';
-      ctx.fillText('雪夜圣诞小镇 × 章章彩墨特别加班', width * 0.5, height * 0.215);
+      ctx.shadowColor = 'rgba(12, 19, 34, 0.7)';
+      ctx.shadowBlur = 10;
+      ctx.font = '800 13.5px "PingFang SC", system-ui, sans-serif';
+      ctx.fillStyle = '#ffe599';
+      ctx.fillText('✦ 雪夜圣诞小镇 × 章章彩墨特别加班 ✦', width * 0.5, height * 0.145);
       ctx.restore();
     }
 
@@ -573,29 +767,29 @@ export function mountFinaleFallbackShow({ canvas, onEnded }) {
       const stampT = clamp((elapsed - 11.8) / 0.24, 0, 1);
       const scale = stampT < 1 ? lerp(2.1, 0.96, stampT) : 1;
       ctx.save();
-      ctx.translate(width * 0.5, height * 0.88);
-      ctx.rotate(-0.07);
+      ctx.translate(width * 0.5, height * 0.916);
+      ctx.rotate(-0.055);
       ctx.scale(scale, scale);
 
       ctx.fillStyle = 'rgba(255, 248, 232, 0.96)';
       ctx.strokeStyle = '#d94f4f';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.roundRect(-108, -24, 216, 48, 12);
+      ctx.roundRect(-104, -20, 208, 40, 11);
       ctx.fill();
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(217, 79, 79, 0.45)';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.roundRect(-102, -19, 204, 38, 8);
+      ctx.roundRect(-98, -15.5, 196, 31, 8);
       ctx.stroke();
 
       ctx.fillStyle = '#b33838';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 16px "PingFang SC", system-ui, sans-serif';
-      ctx.fillText('🐻 圣诞特别打工 · CLEAR!', 0, 1);
+      ctx.font = '900 14.5px "PingFang SC", system-ui, sans-serif';
+      ctx.fillText('🐻 圣诞特别打工 · CLEAR!', 0, 0.5);
       ctx.restore();
     }
 

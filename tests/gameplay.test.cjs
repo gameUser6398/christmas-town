@@ -527,17 +527,31 @@ test('健壮性：地图画航线期间忽略第二根手指干扰，窗口失�
   assert.equal(town.rawPath.length,0);
 });
 
-test('层次二：内置 15 秒章章圣诞打工动态短片兜底完整演完三幕并触发结束与重播',()=>{
+test('层次二：内置 15 秒章章圣诞打工动态短片兜底在雪地上喷涂 Merry Christmas! 并触发盖章收尾',()=>{
   let ended=0,stamps=0;
+  const paintedWords=new Set();
   const audio=new Proxy({playStampClear:()=>stamps++},{get:(o,k)=>o[k]||(()=>{})});
   const h=harness('src/scenes/finaleShow.js','mountFinaleFallbackShow',{audio});
+  const customCtx=new Proxy({
+    fillText:(txt)=>paintedWords.add(String(txt)),
+    strokeText:(txt)=>paintedWords.add(String(txt)),
+  },{
+    get:(o,k)=>o[k]||(k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{})
+  });
+  h.container.getContext=()=>customCtx;
   const show=h.api.mountFinaleFallbackShow({canvas:h.container,onEnded:()=>ended++});
   let now=0;
   h.sandbox.performance.now=()=>now;
-  for(let step=0;step<340;step++){
+  // 4 秒前尚未在雪地上喷字
+  for(let step=0;step<70;step++){now+=50;h.frame(now);}
+  assert.equal(paintedWords.has('Merry'),false);
+  // 4.2s ~ 10s 章章们在雪地上依次喷出 Merry 与 Christmas!
+  for(let step=0;step<270;step++){
     now+=50;
     h.frame(now);
   }
+  assert.equal(paintedWords.has('Merry'),true);
+  assert.equal(paintedWords.has('Christmas!'),true);
   assert.equal(stamps,1);
   assert.equal(ended,1);
   show.restart();
