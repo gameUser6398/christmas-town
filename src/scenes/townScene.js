@@ -178,6 +178,7 @@ export class TownScene {
     // 交互与航线状态
     this.mode = 'idle'; // idle | drawing | flying | airdropping | finale
     this.isPointerDown = false;
+    this.activePointerId = null;
     this.pointerStart = null;
     this.totalDragDist = 0;
     this.rawPath = [];
@@ -234,6 +235,15 @@ export class TownScene {
 
   _bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('blur', () => {
+      if (this.isPointerDown && this.mode === 'drawing') {
+        this.isPointerDown = false;
+        this.activePointerId = null;
+        this.mode = 'idle';
+        this.rawPath = [];
+        this.selectedQueue = [];
+      }
+    });
 
     this.canvas.addEventListener('pointerdown', (e) => this._onPointerDown(e));
     this.canvas.addEventListener('pointermove', (e) => this._onPointerMove(e));
@@ -310,8 +320,9 @@ export class TownScene {
   }
 
   _onPointerDown(e) {
-    if (!this.active || this.mode !== 'idle') return;
+    if (!this.active || this.mode !== 'idle' || e?.isPrimary === false) return;
     audio.unlock();
+    this.activePointerId = e?.pointerId ?? null;
     this.canvas.setPointerCapture?.(e.pointerId);
 
     const pt = this._getCanvasPoint(e);
@@ -330,6 +341,7 @@ export class TownScene {
 
   _onPointerMove(e) {
     if (!this.isPointerDown || this.mode !== 'drawing') return;
+    if (this.activePointerId !== null && e?.pointerId !== undefined && e.pointerId !== this.activePointerId) return;
     const pt = this._getCanvasPoint(e);
     const last = this.rawPath[this.rawPath.length - 1];
     const d = dist(pt, last);
@@ -346,8 +358,10 @@ export class TownScene {
 
   _onPointerUp(e) {
     if (!this.isPointerDown || this.mode !== 'drawing') return;
+    if (this.activePointerId !== null && e?.pointerId !== undefined && e.pointerId !== this.activePointerId) return;
     if (e && e.type !== 'pointercancel') this._onPointerMove(e);
     this.isPointerDown = false;
+    this.activePointerId = null;
     if (e?.type === 'pointercancel') {
       this.mode = 'idle'; this.rawPath = []; this.selectedQueue = []; return;
     }
@@ -488,13 +502,15 @@ export class TownScene {
       duration: 9.0,
       fireworks: [],
       nextBurst: 0.8,
-      bannerText: 'Merry Christmas! 今晚加班派送圆满完成～祝你下一趟旅程一路晴天，永远顺风～',
+      bannerText: 'Merry Christmas! 今晚的圣诞派送圆满完成啦～祝你下一趟旅程一路晴天，永远顺风～',
     };
 
-    dialogue.say(
-      ['Merry Christmas! 今晚加班派送圆满完成～祝你下一趟旅程一路晴天，永远顺风～'],
-      { speaker: '柴犬机长', voice: 'shiba', speed: 38 }
-    );
+    dialogue.toast('Merry Christmas! 今晚的圣诞派送圆满完成啦～祝你下一趟旅程一路晴天，永远顺风～', {
+      speaker: '柴犬机长',
+      voice: 'shiba',
+      speed: 36,
+      holdMs: 6000,
+    });
   }
 
   _tryTownEgg(pt) {
@@ -1805,7 +1821,7 @@ export class TownScene {
     ctx.fillText('Merry Christmas!', x, y + 34);
     ctx.font = '13px "PingFang SC", sans-serif';
     ctx.fillStyle = '#5a4934';
-    ctx.fillText('四个角落都亮啦，今晚的派送圆满完成', x, y + 60);
+    ctx.fillText('各个温暖角落都点亮啦，今晚的圣诞派送圆满完成', x, y + 60);
     ctx.restore();
   }
 

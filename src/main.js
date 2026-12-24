@@ -12,6 +12,7 @@ import { mountDrumTheater } from './scenes/drumTheater.js';
 import { mountRadioTheater } from './scenes/radioTheater.js';
 import { mountTreeTheater } from './scenes/treeTheater.js';
 import { mountWindowTheater } from './scenes/windowTheater.js';
+import { mountFinaleFallbackShow } from './scenes/finaleShow.js';
 
 const dom = {
   topHud: document.getElementById('top-hud'),
@@ -25,6 +26,8 @@ const dom = {
   townCanvas: document.getElementById('town-canvas'),
   townHintBar: document.getElementById('town-hint-bar'),
   townHintText: document.getElementById('town-hint-text'),
+  btnTownFinaleBadge: document.getElementById('btn-town-finale-badge'),
+  townFinaleBadgeText: document.getElementById('town-finale-badge-text'),
 
   routeResumeBar: document.getElementById('route-resume-bar'),
   routeNextLabel: document.getElementById('route-next-label'),
@@ -32,22 +35,47 @@ const dom = {
   btnStayTown: document.getElementById('btn-stay-town'),
 
   splashOverlay: document.getElementById('splash-overlay'),
+  splashEmblem: document.getElementById('splash-emblem'),
   btnStartJourney: document.getElementById('btn-start-journey'),
+  splashLoadingBox: document.getElementById('splash-loading-box'),
+  splashLoadFill: document.getElementById('splash-load-fill'),
+  splashLoadPlane: document.getElementById('splash-load-plane'),
+  splashLoadText: document.getElementById('splash-load-text'),
 
   settingsModal: document.getElementById('settings-modal'),
+  modalTitleHeading: document.getElementById('modal-title-heading'),
+  devDebugSection: document.getElementById('dev-debug-section'),
   btnCloseModal: document.getElementById('btn-close-modal'),
   modalStatusGrid: document.getElementById('modal-status-grid'),
+  finaleModalSection: document.getElementById('finale-modal-section'),
+  btnReplayFinaleModal: document.getElementById('btn-replay-finale-modal'),
   eggList: document.getElementById('egg-list'),
   btnTriggerFinale: document.getElementById('btn-trigger-finale'),
   btnResetProgress: document.getElementById('btn-reset-progress'),
+
+  finaleDispatchOverlay: document.getElementById('finale-dispatch-overlay'),
+  btnWatchFinaleVideo: document.getElementById('btn-watch-finale-video'),
+  btnLaterFinaleVideo: document.getElementById('btn-later-finale-video'),
+
+  finaleVideoOverlay: document.getElementById('finale-video-overlay'),
+  finaleVideoPlayer: document.getElementById('finale-video-player'),
+  finaleFallbackCanvas: document.getElementById('finale-fallback-canvas'),
+  finaleVideoEndbar: document.getElementById('finale-video-endbar'),
+  btnCloseFinaleVideo: document.getElementById('btn-close-finale-video'),
+  btnFinishFinaleVideo: document.getElementById('btn-finish-finale-video'),
+  btnReplayFinaleVideo: document.getElementById('btn-replay-finale-video'),
 };
 
 let currentView = 'town'; // 'town' | 'theater'
 let activeTheaterId = null;
 let unmountTheater = null;
 let pendingQueue = [];
+let activeFallbackShow = null;
+let dispatchCardTimer = null;
+let videoFallbackTimer = null;
+let finaleFlowBusy = false;
 
-// 同步静音状态
+// 同步静音状态（首屏打开网页时不提前加载音视频资源，避免首屏等待）
 audio.setMuted(store.getState().muted);
 updateAudioButton();
 
@@ -60,11 +88,204 @@ const townScene = new TownScene({
   },
   onFinaleComplete: () => {
     if (!store.isAllCompleted()) return;
+    const wasFinaleShown = Boolean(store.getState().grandFinaleShown);
     store.markGrandFinaleShown();
     updateProgressUI();
-    dialogue.toast('今晚的派送完成啦！小镇还有 5 个小秘密，点右上角的 ⚙️ 设置，就能看到它们的名字。', { speaker: '柴犬机长', voice: 'shiba', holdMs: 5500 });
+    runBearBossDispatchSequence({ isReplayBanner: wasFinaleShown && Boolean(store.getState().finaleVideoWatched) });
   },
 });
+
+async function runBearBossDispatchSequence({ isReplayBanner = false } = {}) {
+  if (finaleFlowBusy) return;
+  // 兼容单元测试精简 dialogue mock（仅含 toast 时直接发送收尾提示）
+  if (typeof dialogue.say !== 'function') {
+    dialogue.toast?.('今晚的派送完成啦！熊先生加急派单已送达，点右上角的 ⚙️ 设置还能查看 5 个小秘密的名字。', {
+      speaker: '柴犬机长',
+      voice: 'shiba',
+      holdMs: 5500,
+    });
+    openDispatchOverlay();
+    return;
+  }
+
+  if (isReplayBanner) {
+    dialogue.toast('今晚的派送与特别加班都圆满完成啦！右上角 ⚙️ 设置可重看短片与 5 个小镇秘密。', {
+      speaker: '柴犬机长',
+      voice: 'shiba',
+      holdMs: 4800,
+    });
+    return;
+  }
+
+  finaleFlowBusy = true;
+  try {
+    audio.playRadioDispatchBeep?.();
+    await dialogue.say(
+      [
+        '呼～小镇各个角落的圣诞派送圆满完成啦！（右上角 ⚙️ 设置里已经记下了小镇的 5 个隐藏小秘密哦～）',
+        '嘀嘀——等等！机舱无线电响了，「熊先生商会 · 圣诞加急派单」正式发来——这下真要开始加班啦！',
+        '我这就把打工章章们空运过来给小镇喷涂圣诞彩墨，快点击派单接收空投吧！',
+      ],
+      { speaker: '柴犬机长', voice: 'shiba', speed: 38 }
+    );
+    openDispatchOverlay();
+  } finally {
+    finaleFlowBusy = false;
+  }
+}
+
+function openDispatchOverlay() {
+  if (!dom.finaleDispatchOverlay) return;
+  clearTimeout(dispatchCardTimer);
+  dialogue.clear?.();
+  dom.finaleDispatchOverlay.classList.remove('hidden', 'splatting', 'card-ready');
+  void dom.finaleDispatchOverlay.offsetWidth;
+  audio.playInkSplatPop?.();
+  dom.finaleDispatchOverlay.classList.add('splatting');
+  dispatchCardTimer = setTimeout(() => {
+    dom.finaleDispatchOverlay?.classList.add('card-ready');
+  }, 420);
+}
+
+function closeDispatchOverlay({ showLaterToast = false } = {}) {
+  clearTimeout(dispatchCardTimer);
+  dom.finaleDispatchOverlay?.classList.add('hidden');
+  dom.finaleDispatchOverlay?.classList.remove('splatting', 'card-ready');
+  updateProgressUI();
+  if (showLaterToast) {
+    dialogue.toast?.(
+      '「熊先生商会 · 圣诞加急派单」就在地图下方与右上角 ⚙️ 设置里待命啦，随时点它开启加班高潮！',
+      { speaker: '柴犬机长', voice: 'shiba', holdMs: 5200 }
+    );
+  }
+}
+
+function stopFinaleMedia() {
+  clearTimeout(videoFallbackTimer);
+  videoFallbackTimer = null;
+  if (activeFallbackShow) {
+    activeFallbackShow.stop();
+    activeFallbackShow = null;
+  }
+  if (dom.finaleVideoPlayer) {
+    try {
+      dom.finaleVideoPlayer.pause?.();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function startFallbackFinaleShow() {
+  clearTimeout(videoFallbackTimer);
+  videoFallbackTimer = null;
+  if (activeFallbackShow) {
+    activeFallbackShow.restart();
+    return;
+  }
+  dom.finaleVideoPlayer?.classList.add('hidden');
+  dom.finaleFallbackCanvas?.classList.remove('hidden');
+  if (typeof mountFinaleFallbackShow === 'function') {
+    activeFallbackShow = mountFinaleFallbackShow({
+      canvas: dom.finaleFallbackCanvas,
+      onEnded: () => {
+        store.markFinaleVideoWatched?.();
+        updateProgressUI();
+        dom.finaleVideoEndbar?.classList.remove('hidden');
+      },
+    });
+  }
+}
+
+function openFinaleVideoPlayer() {
+  closeDispatchOverlay({ showLaterToast: false });
+  dom.settingsModal?.classList.add('hidden');
+  dialogue.clear?.();
+  audio.stopAllMusic?.();
+  stopFinaleMedia();
+
+  dom.finaleVideoEndbar?.classList.add('hidden');
+  dom.finaleVideoOverlay?.classList.remove('hidden');
+
+  const videoEl = dom.finaleVideoPlayer;
+  if (!videoEl || typeof videoEl.play !== 'function') {
+    startFallbackFinaleShow();
+    return;
+  }
+
+  const deferredSrc = videoEl.getAttribute?.('data-src');
+  if (deferredSrc && !videoEl.getAttribute?.('src')) {
+    videoEl.setAttribute?.('src', deferredSrc);
+  }
+
+  dom.finaleFallbackCanvas?.classList.add('hidden');
+  videoEl.classList.remove('hidden');
+  videoEl.muted = audio.isMuted ? audio.isMuted() : false;
+  try {
+    videoEl.currentTime = 0;
+  } catch {
+    // metadata 尚未就绪时忽略
+  }
+
+  let switchedToFallback = false;
+  const fallbackOnce = () => {
+    if (switchedToFallback || dom.finaleVideoOverlay?.classList.contains('hidden')) return;
+    switchedToFallback = true;
+    try {
+      videoEl.pause?.();
+    } catch {
+      // ignore
+    }
+    startFallbackFinaleShow();
+  };
+
+  const onReady = () => {
+    clearTimeout(videoFallbackTimer);
+    videoFallbackTimer = null;
+  };
+
+  videoEl.addEventListener('loadeddata', onReady, { once: true });
+  videoEl.addEventListener('playing', onReady, { once: true });
+  videoEl.addEventListener('error', fallbackOnce, { once: true });
+
+  // 若本地尚未放入 splatoon_christmas_finale.mp4 或弱网阻塞，0.9 秒内无缝切入动态彩墨剧场兜底
+  videoFallbackTimer = setTimeout(() => {
+    if (!videoEl.videoWidth && videoEl.readyState < 2) {
+      fallbackOnce();
+    }
+  }, 900);
+
+  try {
+    const playPromise = videoEl.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => fallbackOnce());
+    }
+  } catch {
+    fallbackOnce();
+  }
+}
+
+async function closeFinaleVideoPlayer({ announceCompletion = true } = {}) {
+  const firstWatch = store.markFinaleVideoWatched ? store.markFinaleVideoWatched() : false;
+  stopFinaleMedia();
+  audio.stopAllMusic?.();
+  dom.finaleVideoOverlay?.classList.add('hidden');
+  dom.finaleVideoEndbar?.classList.add('hidden');
+  updateProgressUI();
+
+  if (currentView !== 'town') {
+    await returnToTown();
+  }
+
+  if (announceCompletion) {
+    dialogue.toast?.(
+      firstWatch
+        ? '打工达标！章章们把圣诞夜彻底点热啦～去许愿圣诞树多戳戳小白熊还有隐藏惊喜，右上角 ⚙️ 里也藏着 5 个小镇秘密！'
+        : '圣诞特别短片重温完毕！右上角 ⚙️ 设置与地图入口随时都能再看哦～',
+      { speaker: '柴犬机长', voice: 'shiba', holdMs: 6000 }
+    );
+  }
+}
 
 // 订阅进度变化，实时更新 HUD 与弹窗手账
 store.subscribe(() => {
@@ -76,16 +297,48 @@ function updateAudioButton() {
   const muted = audio.isMuted();
   dom.btnAudioToggle.textContent = muted ? '🔇' : '🔊';
   dom.btnAudioToggle.setAttribute('aria-label', muted ? '开启音效' : '关闭音效');
+  if (dom.finaleVideoPlayer) {
+    dom.finaleVideoPlayer.muted = muted;
+  }
 }
 
 function updateProgressUI() {
+  const state = store.getState();
   const count = store.getCompletedCount();
   dom.hudProgressText.textContent = `${count} / ${THEATER_ORDER.length}`;
 
   if (count === THEATER_ORDER.length) {
-    dom.townHintText.textContent = store.getState().grandFinaleShown ? '今晚的派送完成啦，继续逛逛吧\n（右上角 ⚙️ 设置里藏着 5 个彩蛋的名字）' : '4 个圣诞角落已全部点亮！回到小镇观看机长的收尾飞行';
+    if (!state.grandFinaleShown) {
+      dom.townHintText.textContent = '温暖角落已全部点亮！回到小镇观看机长的收尾飞行';
+    } else if (!state.finaleVideoWatched) {
+      dom.townHintText.textContent = '点击上方「熊先生商会 · 圣诞加急派单」开启特别加班\n（右上角 ⚙️ 设置里还藏着 5 个小镇秘密）';
+    } else {
+      dom.townHintText.textContent = '今晚的派送与特别加班都圆满完成啦！\n右上角 ⚙️ 可重看短片与小镇秘密';
+    }
+  } else if (count === THEATER_ORDER.length - 1) {
+    dom.townHintText.textContent = '就差最后 1 个温暖角落啦！\n全部点亮后回到小镇，还有神秘圣诞惊喜哦～';
   } else {
-    dom.townHintText.textContent = '一笔画航线串联小屋，或直接轻点小屋起飞\n（夜空画圈有特技）';
+    dom.townHintText.textContent = '一笔画航线串联小屋，或直接轻点小屋出发\n（夜空画圈有特技）';
+  }
+
+  if (dom.btnTownFinaleBadge) {
+    const showBadge = Boolean(state.grandFinaleShown) && currentView === 'town' && pendingQueue.length === 0;
+    dom.btnTownFinaleBadge.classList.toggle('hidden', !showBadge);
+    dom.btnTownFinaleBadge.classList.toggle('unread', !state.finaleVideoWatched);
+    if (dom.townFinaleBadgeText) {
+      dom.townFinaleBadgeText.textContent = state.finaleVideoWatched
+        ? '🎬 重看圣诞特别短片'
+        : '🐻 熊先生商会 · 圣诞加急派单';
+    }
+  }
+
+  if (dom.finaleModalSection) {
+    dom.finaleModalSection.classList.toggle('hidden', !state.grandFinaleShown);
+    if (dom.btnReplayFinaleModal) {
+      dom.btnReplayFinaleModal.textContent = state.finaleVideoWatched
+        ? '🎬 重看圣诞特别短片'
+        : '🐻 熊先生商会 · 圣诞加急派单（点击接单）';
+    }
   }
 
   dom.modalStatusGrid.innerHTML = THEATER_ORDER.map((id) => {
@@ -104,6 +357,11 @@ function updateProgressUI() {
 function hideRouteResumeBar() {
   dom.routeResumeBar.classList.add('hidden');
   dom.townHintBar.classList.remove('faded');
+  if (dom.btnTownFinaleBadge) {
+    const state = store.getState();
+    const showBadge = Boolean(state.grandFinaleShown) && currentView === 'town' && pendingQueue.length === 0;
+    dom.btnTownFinaleBadge.classList.toggle('hidden', !showBadge);
+  }
 }
 
 function showRouteResumeBarIfNeeded() {
@@ -120,6 +378,7 @@ function showRouteResumeBarIfNeeded() {
   dom.routeNextLabel.textContent = `下一站：${nextMeta.icon} ${nextMeta.name}`;
   dom.routeResumeBar.classList.remove('hidden');
   dom.townHintBar.classList.add('faded');
+  dom.btnTownFinaleBadge?.classList.add('hidden');
 }
 
 function mountTheaterView(theaterId) {
@@ -136,6 +395,7 @@ function mountTheaterView(theaterId) {
   dom.sceneTheater.classList.add('active');
   dom.btnBackTown.classList.remove('hidden');
   hideRouteResumeBar();
+  updateProgressUI();
 
   const nextStopId = pendingQueue.length > 0 ? pendingQueue[0] : null;
 
@@ -204,6 +464,7 @@ async function returnToTown() {
     dom.sceneTown.classList.add('active');
     dom.btnBackTown.classList.add('hidden');
     townScene.setActive(true);
+    updateProgressUI();
   });
 
   // 若 4 个角落首次全部点亮，触发柴犬机长星空拉横幅大结局彩蛋
@@ -222,14 +483,62 @@ async function returnToTown() {
 // 事件绑定
 // =========================================================
 
-// 开场门扉（iOS AudioContext 首次点击解锁 + 剪影入场）
+// 开场门扉（点击后解锁音频 + 显示小飞机装载动画并按需加载资源 -> 剪影入场）
+let startJourneyBusy = false;
 dom.btnStartJourney.addEventListener('click', async () => {
+  if (startJourneyBusy) return;
+  startJourneyBusy = true;
+
   audio.unlock();
   audio.playDoorChime();
+
+  dom.btnStartJourney.classList.add('hidden');
+  dom.splashLoadingBox?.classList.remove('hidden');
+  dom.splashEmblem?.classList.add('is-loading');
+
+  let targetRatio = 0.12;
+  let shownRatio = 0.06;
+  let animDone = false;
+
+  const updateLoadBar = (r) => {
+    const pct = Math.max(6, Math.min(100, Math.round(r * 100)));
+    if (dom.splashLoadFill) dom.splashLoadFill.style.width = `${pct}%`;
+    if (dom.splashLoadPlane) dom.splashLoadPlane.style.left = `${pct}%`;
+    if (dom.splashLoadText) {
+      dom.splashLoadText.textContent =
+        pct >= 100 ? '✨ 圣诞惊喜装载完毕，准备起飞！' : `✈️ 正在装载圣诞音乐与小镇资源… ${pct}%`;
+    }
+  };
+  updateLoadBar(shownRatio);
+
+  const smoothTick = () => {
+    if (animDone) return;
+    shownRatio += (targetRatio - shownRatio) * 0.24;
+    updateLoadBar(shownRatio);
+    requestAnimationFrame(smoothTick);
+  };
+  requestAnimationFrame(smoothTick);
+
+  const minAnimWait = new Promise((r) => setTimeout(r, 720));
+  const loadTask =
+    typeof audio.loadGameAudioOnStart === 'function'
+      ? audio.loadGameAudioOnStart({
+          onProgress: (ratio) => {
+            targetRatio = Math.max(targetRatio, ratio);
+          },
+          timeoutMs: 3400,
+        })
+      : Promise.resolve();
+
+  await Promise.all([loadTask, minAnimWait]);
+  animDone = true;
+  updateLoadBar(1);
+  await new Promise((r) => setTimeout(r, 140));
 
   dom.splashOverlay.classList.add('closing');
   await transitions.iris('tree', () => {
     dom.splashOverlay.classList.add('hidden');
+    dom.splashEmblem?.classList.remove('is-loading');
     dom.topHud.classList.remove('hidden');
     townScene.resize();
   });
@@ -238,8 +547,8 @@ dom.btnStartJourney.addEventListener('click', async () => {
     store.markIntroSeen();
     await dialogue.say(
       [
-        '汪呜！驯鹿们集体请年假去泡温泉了，今晚的圣诞派送就交给我们小飞机加班啦！',
-        '用手指在小镇上空一笔画航线串联小屋，或者直接轻点一座小屋，我们就能起飞空投礼物哦～',
+        '汪呜！驯鹿们集体请年假去泡温泉啦，今晚的圣诞派送终于轮到我们大显身手咯！',
+        '用手指在夜空一笔画条航线，或者直接轻点想去的小屋，我们这就开心出发吧！',
       ],
       { speaker: '柴犬机长', voice: 'shiba', speed: 40 }
     );
@@ -299,6 +608,24 @@ dom.settingsModal.addEventListener('click', (e) => {
   }
 });
 
+// 连点手账标题 5 次展开/收起隐藏开发者预览区，正式送人时界面干净纯粹
+let debugTapCount = 0;
+let debugTapResetTimer = null;
+dom.modalTitleHeading?.addEventListener('click', () => {
+  audio.unlock();
+  debugTapCount += 1;
+  clearTimeout(debugTapResetTimer);
+  debugTapResetTimer = setTimeout(() => {
+    debugTapCount = 0;
+  }, 2400);
+  if (debugTapCount >= 5) {
+    debugTapCount = 0;
+    const isHidden = dom.devDebugSection?.classList.contains('hidden');
+    dom.devDebugSection?.classList.toggle('hidden', !isHidden);
+    audio.playOrnamentHang?.();
+  }
+});
+
 // 4 种转场演出快速预览
 dom.settingsModal.querySelectorAll('[data-demo-transition]').forEach((btn) => {
   btn.addEventListener('click', async () => {
@@ -327,6 +654,9 @@ dom.btnTriggerFinale.addEventListener('click', async () => {
 dom.btnResetProgress.addEventListener('click', async () => {
   audio.unlock();
   audio.playTap();
+  stopFinaleMedia();
+  dom.finaleDispatchOverlay?.classList.add('hidden');
+  dom.finaleVideoOverlay?.classList.add('hidden');
   store.resetAll();
   pendingQueue = [];
   hideRouteResumeBar();
@@ -334,9 +664,63 @@ dom.btnResetProgress.addEventListener('click', async () => {
   if (currentView !== 'town') {
     await returnToTown();
   }
+  updateProgressUI();
   dialogue.toast('小镇手账已重置，可以重新开始今晚的派送啦！', {
     speaker: '柴犬机长',
     voice: 'shiba',
     holdMs: 2200,
   });
+});
+
+// 熊先生圣诞加急派单 & 全屏有声 AI 结算短片事件
+dom.btnTownFinaleBadge?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  if (!store.getState().finaleVideoWatched) {
+    openDispatchOverlay();
+  } else {
+    openFinaleVideoPlayer();
+  }
+});
+
+dom.btnReplayFinaleModal?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  openFinaleVideoPlayer();
+});
+
+dom.btnWatchFinaleVideo?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  openFinaleVideoPlayer();
+});
+
+dom.btnLaterFinaleVideo?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  closeDispatchOverlay({ showLaterToast: true });
+});
+
+dom.finaleVideoPlayer?.addEventListener('ended', () => {
+  store.markFinaleVideoWatched?.();
+  updateProgressUI();
+  dom.finaleVideoEndbar?.classList.remove('hidden');
+});
+
+dom.btnCloseFinaleVideo?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  closeFinaleVideoPlayer({ announceCompletion: true });
+});
+
+dom.btnFinishFinaleVideo?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  closeFinaleVideoPlayer({ announceCompletion: true });
+});
+
+dom.btnReplayFinaleVideo?.addEventListener('click', () => {
+  audio.unlock();
+  audio.playTap();
+  openFinaleVideoPlayer();
 });

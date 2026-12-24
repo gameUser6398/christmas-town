@@ -10,8 +10,10 @@ import { audio } from '../core/audio.js';
 import { dialogue } from '../core/dialogue.js';
 import { store, THEATER_META } from '../core/storage.js';
 import { discoverEgg } from '../core/eggs.js';
+import { PEACE_APPLE_SHOWCASE_SVG } from './windowTheater.js';
 
 const SECRET_ORNAMENT = { id: 'scarf_ball', emoji: '🧣', name: '围巾雪球', color: '#e9b985' };
+const GOLDEN_EGG_ORNAMENT = { id: 'golden_egg', emoji: '🟠', name: '金鲑鱼卵', color: '#ffb703' };
 
 const BASKET_ORNAMENTS = [
   { id: 'bell', emoji: '🔔', name: '小铃铛', color: '#ffd166' },
@@ -51,15 +53,15 @@ const SOUVENIR_HOOKS = [
     ornamentId: 'plane',
     emoji: '✈️',
     title: '柴犬机长送的祝福',
-    source: '来自 圣诞夜加班航班',
-    blessing: 'Merry Christmas! 今晚加班派送圆满完成～祝你下一趟旅程一路晴天，永远顺风～',
+    source: '来自 圣诞夜飞行机长',
+    blessing: 'Merry Christmas! 今晚的圣诞派送圆满完成啦～祝你下一趟旅程一路晴天，永远顺风～',
     relX: 0.45,
     relY: 0.24,
   },
   {
     ornamentId: 'wax_card',
-    emoji: '💌',
-    title: '冬夜寄来的正式贺卡',
+    emoji: '🎁',
+    title: '冬夜送来的平安果礼盒',
     source: '来自 冬日邮递员',
     isFormalCard: true,
     relX: -0.18,
@@ -88,20 +90,21 @@ export function mountTreeTheater({
         小白熊正在帮你准备装饰 ✨
       </div>
 
-      <!-- 编织挂件筐 -->
+      <!-- 编织挂件筐（标题栏仅放名称与撤下，回小镇/下一站整齐置于底部操作行） -->
       <div class="tree-basket-panel" id="tree-basket-panel">
         <div class="basket-header">
           <span class="basket-title">🧺 圣诞装饰筐</span>
           <button class="basket-undo-btn hidden" id="btn-undo-ornament" type="button">↩ 撤下刚挂的</button>
         </div>
-        <div class="tree-edit-navigation" id="tree-edit-navigation">
-          ${nextMeta ? `<button class="btn-clay btn-clay-gold btn-sm" id="tree-edit-next" type="button">下一站：${nextMeta.shortName}</button>` : ''}
-          <button class="btn-clay btn-clay-cream btn-sm" id="tree-edit-back" type="button">回小镇</button>
-        </div>
         <div class="basket-grid" id="basket-grid"></div>
         <button class="btn-clay btn-clay-gold tree-light-btn hidden" id="btn-hold-star" type="button">
           ✨ 长按这里（或树顶星星）点亮整棵树
         </button>
+        <div class="tree-edit-navigation hidden" id="tree-edit-navigation">
+          <button class="btn-clay btn-clay-cream" id="tree-edit-done" type="button">收起筐</button>
+          ${nextMeta ? `<button class="btn-clay btn-clay-gold" id="tree-edit-next" type="button">🛷 ${nextMeta.shortName}</button>` : ''}
+          <button class="btn-clay btn-clay-red" id="tree-edit-back" type="button">☁️ 回小镇</button>
+        </div>
       </div>
 
       <!-- 祝福 / 贺卡重温弹窗 -->
@@ -131,6 +134,7 @@ export function mountTreeTheater({
   const basketPanelEl = container.querySelector('#tree-basket-panel');
   const basketGridEl = container.querySelector('#basket-grid');
   const undoBtnEl = container.querySelector('#btn-undo-ornament');
+  const editNavEl = container.querySelector('#tree-edit-navigation');
   const holdStarBtnEl = container.querySelector('#btn-hold-star');
   const memoryModalEl = container.querySelector('#tree-memory-modal');
   const memoryCardEl = container.querySelector('#tree-memory-card');
@@ -150,18 +154,46 @@ export function mountTreeTheater({
   let isHoldingStar = false;
   let holdProgress = 0;
   let fifthPromptShown = false;
+  let bearPokeCount = 0;
+  let bearWiggle = 0;
   const guideRoot = dialogue.root;
+  function syncBearBubbleOffset() {
+    if (!guideRoot || !guideRoot.style) return;
+    const activePanel = !basketPanelEl.classList.contains('hidden')
+      ? basketPanelEl
+      : !finishBarEl.classList.contains('hidden')
+      ? finishBarEl
+      : null;
+    const panelH = activePanel && activePanel.offsetHeight ? activePanel.offsetHeight : 156;
+    guideRoot.style.setProperty?.('--tree-dialogue-bottom', `${panelH + 22}px`);
+  }
   guideRoot?.classList.add('tree-guide-dialogue');
   function bearGuide(text) {
-    dialogue.toast(text, { speaker: '小白熊', voice: 'shiba', holdMs: 3800 });
+    guideRoot?.classList.add('tree-guide-dialogue');
+    syncBearBubbleOffset();
+    dialogue.toast(text, { speaker: '小白熊', voice: 'shiba', holdMs: 3600 });
   }
+  function hasPendingBearSecret() {
+    if (!treeLit) return false;
+    const unlocked = store.getState().unlockedOrnaments || [];
+    return !unlocked.includes('scarf_ball') || !unlocked.includes('golden_egg');
+  }
+
   function explainNextStep() {
-    if (treeLit) bearGuide('小快乐都亮起来啦！点树上的纪念挂件，就能重温收到的祝福。');
-    else if (placements.length >= 5) {
+    if (treeLit) {
+      const unlocked = store.getState().unlockedOrnaments || [];
+      if (store.getState().finaleVideoWatched && !unlocked.includes('golden_egg')) {
+        bearGuide('小快乐都亮起来啦！对了，来打工的小章鱼临走前塞给我一颗亮晶晶的礼物，拍拍我领走吧～');
+      } else if (!unlocked.includes('scarf_ball')) {
+        bearGuide('小快乐都亮起来啦！点树上的纪念挂件可重温祝福，拍拍我还有私藏小礼物哦～');
+      } else {
+        bearGuide('小快乐都亮起来啦！点树上的纪念挂件，就能重温收到的祝福。');
+      }
+    } else if (placements.length >= 5) {
       fifthPromptShown = true;
       bearGuide('挂好啦！长按树顶的小星星，或者下面的点亮按钮，等光圈转满就亮起来啦！');
     } else {
-      bearGuide(`来陪我装饰圣诞树吧！先选筐里的小挂件，再点树枝，拖上去也可以。还差 ${5 - placements.length} 个哦～`);
+      bearGuide(`来陪我装饰圣诞树吧！先选筐里的小挂件，再点树枝或拖上去都可以，还差 ${5 - placements.length} 个哦～`);
     }
   }
 
@@ -175,6 +207,7 @@ export function mountTreeTheater({
 
   let draggingOrnament = null;
   let dragPos = null;
+  let activeDragPointerId = null;
 
   function resize() {
     const w = canvas.clientWidth;
@@ -202,10 +235,10 @@ export function mountTreeTheater({
    */
   function getTreeGeo() {
     const cx = width * 0.5;
-    const topY = height * 0.21;
-    const bottomY = height * 0.62;
+    const topY = height * 0.215;
+    const bottomY = height * 0.575;
     const treeH = bottomY - topY;
-    const halfBaseW = Math.min(width * 0.34, treeH * 0.44);
+    const halfBaseW = Math.min(width * 0.34, treeH * 0.45);
     return { cx, topY, bottomY, treeH, halfBaseW };
   }
 
@@ -215,6 +248,41 @@ export function mountTreeTheater({
     const t = Math.max(0, Math.min(1, (py - topY) / treeH));
     const maxHalfW = halfBaseW * (0.18 + t * 0.92) + 10;
     return Math.abs(px - cx) <= maxHalfW;
+  }
+
+  const ORNAMENT_REACTIONS = {
+    bell: '叮铃铃～清脆的小铃铛一响，冬夜一下子就暖起来啦！',
+    guitar: '迷你小吉他挂好咯，松风一吹好像都在轻轻弹琴呢♪',
+    ginger: '嘘……小姜饼挂这么香，我保证忍住不偷偷咬一口！',
+    coffee: '把热美式挂在松枝上？哈哈，今晚圣诞树肯定精神百倍～',
+    sock: '红彤彤的毛线袜挂好啦，今晚一定会装满好心情吧～',
+    star: '小星星藏在翠绿松针里一闪一闪的，真好看呀！',
+    scarf_ball: '软乎乎的围巾雪球挂上去啦，看着就暖洋洋的～',
+    golden_egg: '哇——金鲑鱼卵在松枝上亮晶晶的，像一颗琥珀小太阳！',
+  };
+
+  function pickBearPlacementComment(ornament) {
+    const count = placements.length;
+    if (!treeLit) {
+      if (count === 1) {
+        return '哇，第一件挂上去立马有圣诞味啦！（再随手挂 4 件就能点亮整棵树咯，还差 4 个～）';
+      }
+      if (count === 3) {
+        const avgNx = placements.reduce((sum, p) => sum + p.nx, 0) / count;
+        if (Math.abs(avgNx - 0.5) > 0.09) {
+          return '噗，全都挂在一边，小松树都快害羞地歪过去啦！（放心，我帮你扶着～）';
+        }
+      }
+      const line = ORNAMENT_REACTIONS[ornament.id] || '歪歪扭扭也超可爱，很有你的独家风格嘛！';
+      if (count === 4) {
+        return `${line.replace(/[！～♪]$/, '')}～再添最后 1 件就能点亮树顶星咯！`;
+      }
+      return line;
+    }
+    if (ornament.id === 'golden_egg' || ornament.id === 'scarf_ball') {
+      return ORNAMENT_REACTIONS[ornament.id];
+    }
+    return '';
   }
 
   function placeOrnamentAt(ornament, px, py) {
@@ -234,9 +302,11 @@ export function mountTreeTheater({
     spawnSparkles(px, py, 10, ornament.color);
     renderBasket();
 
-    if (!treeLit) {
-      if (placements.length >= 5 && !fifthPromptShown) explainNextStep();
-      else if (placements.length < 5) bearGuide(`这个位置真好看！还差 ${5 - placements.length} 个小装饰，继续挂吧～`);
+    if (!treeLit && placements.length >= 5 && !fifthPromptShown) {
+      explainNextStep();
+    } else {
+      const comment = pickBearPlacementComment(ornament);
+      if (comment) bearGuide(comment);
     }
   }
 
@@ -280,7 +350,11 @@ export function mountTreeTheater({
   }
 
   function renderBasket() {
-    const basket = store.getState().unlockedOrnaments.includes('scarf_ball') ? [...BASKET_ORNAMENTS, SECRET_ORNAMENT] : BASKET_ORNAMENTS;
+    const unlocked = store.getState().unlockedOrnaments || [];
+    const basket = [...BASKET_ORNAMENTS];
+    if (unlocked.includes('scarf_ball')) basket.push(SECRET_ORNAMENT);
+    if (unlocked.includes('golden_egg')) basket.push(GOLDEN_EGG_ORNAMENT);
+    basketGridEl.classList.toggle('expanded', basket.length > 6);
     basketGridEl.innerHTML = basket.map((item) => {
       const active = selectedOrnament && selectedOrnament.id === item.id;
       return `
@@ -293,6 +367,7 @@ export function mountTreeTheater({
 
     basketGridEl.querySelectorAll('.basket-item').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
+        if (e.isPrimary === false) return;
         e.preventDefault();
         audio.unlock();
         audio.playTap();
@@ -300,6 +375,7 @@ export function mountTreeTheater({
         const found = basket.find((o) => o.id === id) || BASKET_ORNAMENTS[0];
         selectedOrnament = found;
         draggingOrnament = found;
+        activeDragPointerId = e.pointerId;
         dragPos = clientToCanvas(e.clientX, e.clientY);
         renderBasket();
       });
@@ -307,6 +383,7 @@ export function mountTreeTheater({
 
     const total = placements.length;
     undoBtnEl.classList.toggle('hidden', total === 0);
+    editNavEl?.classList.toggle('hidden', !treeLit);
 
     if (treeLit) {
       statusPillEl.innerHTML = '✨ 小快乐都亮起来啦 · 点树上亮晶晶的祝福可随时重温';
@@ -318,20 +395,24 @@ export function mountTreeTheater({
       statusPillEl.innerHTML = `已挂 ${total} / 5 · 当前：${selectedOrnament.name}`;
       holdStarBtnEl.classList.add('hidden');
     }
+    syncBearBubbleOffset();
   }
 
   function openSouvenirModal(souvenir) {
     audio.playTap();
     if (souvenir.isFormalCard) {
+      const appleArt = typeof PEACE_APPLE_SHOWCASE_SVG === 'string' ? PEACE_APPLE_SHOWCASE_SVG : '<div class="souvenir-big-emoji">🍎</div>';
       memoryCardEl.innerHTML = `
         <div class="formal-card-paper">
-          <div class="formal-card-seal">✦ 2026 WINTER LETTER ✦</div>
+          <div class="formal-card-seal">✦ 2026 CHRISTMAS EVE GIFT ✦</div>
+          ${appleArt}
+          <div class="apple-gift-pill">🍎 冬夜平安果 · 愿你岁岁平安</div>
           <h3 class="formal-card-heading">2026 Merry Christmas.</h3>
           <p class="formal-card-body">
-            这一年辛苦啦，忙里偷闲的圣诞夜，希望你手里有热饮、耳机里有喜欢的歌。<br /><br />
-            祝你接下来的日子轻松自在，想去的地方都能顺利出发，一路都是好天气。
+            这一年辛苦啦。忙里偷闲的圣诞夜，送你一颗藏在雪夜礼盒里的平安果，希望你手里有热饮、耳机里有喜欢的歌。<br /><br />
+            祝你平平安安，接下来的日子轻松自在，想去的地方都能顺利出发，一路都是好天气。
           </p>
-          <button class="btn-clay btn-clay-red btn-sm" id="btn-close-memory" type="button">收好贺卡</button>
+          <button class="btn-clay btn-clay-red btn-sm" id="btn-close-memory" type="button">收好平安果礼盒</button>
         </div>
       `;
     } else {
@@ -369,6 +450,8 @@ export function mountTreeTheater({
     renderBasket();
 
     basketPanelEl.classList.add('hidden');
+    // 点亮演出时挂件筐已收起，恢复底部标准动森对话框，避免顶部气泡遮挡发光树顶星
+    guideRoot?.classList.remove('tree-guide-dialogue');
     await dialogue.say(
       [
         '挂得很有自己的风格嘛！（歪歪扭扭也超可爱）',
@@ -377,11 +460,13 @@ export function mountTreeTheater({
       { speaker: '小白熊', voice: 'shiba', speed: 40 }
     );
     if (destroyed) return;
+    guideRoot?.classList.add('tree-guide-dialogue');
     finishBarEl.classList.remove('hidden');
   }
 
   function update(dt) {
     time += dt;
+    bearWiggle = Math.max(0, bearWiggle - dt * 2.2);
 
     if (isHoldingStar && !treeLit) {
       holdProgress = Math.min(1, holdProgress + dt * 1.15);
@@ -426,7 +511,54 @@ export function mountTreeTheater({
     ctx.lineTo(0, -8);
     ctx.stroke();
 
-    if (kind === 'scarf_ball') {
+    if (kind === 'golden_egg') {
+      // 半透明琥珀金鲑鱼卵吊球 + 内部亮橙红鱼卵核 + 顶部柔和白高光与金挂扣
+      if (treeLit) {
+        const eggHalo = ctx.createRadialGradient(0, 1, 2, 0, 1, 17);
+        eggHalo.addColorStop(0, 'rgba(255, 196, 61, 0.55)');
+        eggHalo.addColorStop(1, 'rgba(255, 196, 61, 0)');
+        ctx.fillStyle = eggHalo;
+        ctx.beginPath();
+        ctx.arc(0, 1, 17, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#e5c16c';
+      ctx.beginPath();
+      ctx.roundRect(-3.2, -11, 6.4, 3.2, 1.4);
+      ctx.fill();
+
+      const amber = ctx.createRadialGradient(-3, -2.5, 1.5, 0, 1.5, 11);
+      amber.addColorStop(0, 'rgba(255, 245, 184, 0.96)');
+      amber.addColorStop(0.55, 'rgba(247, 168, 36, 0.92)');
+      amber.addColorStop(1, 'rgba(198, 98, 12, 0.94)');
+      ctx.fillStyle = amber;
+      ctx.beginPath();
+      ctx.arc(0, 1.5, 10.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 236, 168, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // 内部亮橙红鱼卵核
+      ctx.fillStyle = '#ff5436';
+      ctx.beginPath();
+      ctx.arc(1.1, 2.4, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c92a1d';
+      ctx.beginPath();
+      ctx.arc(1.6, 2.8, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 顶部柔和白高光
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+      ctx.beginPath();
+      ctx.ellipse(-3.6, -3.2, 3.6, 2.1, -0.52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-5.6, 0.6, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === 'scarf_ball') {
       ctx.fillStyle = '#fff8e9'; ctx.beginPath(); ctx.arc(0, 1, 10, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ba5c48'; ctx.beginPath(); ctx.roundRect(-10, 1, 20, 5, 2); ctx.fill();
       ctx.fillRect(3, 4, 5, 9);
@@ -788,10 +920,12 @@ export function mountTreeTheater({
   }
 
   function drawHelperBear(x, y) {
-    const bob = Math.sin(time * 2.6) * 1.4;
+    const bob = Math.sin(time * 2.6) * 1.4 - Math.sin(bearWiggle * Math.PI) * 7;
     const wave = Math.sin(time * 4.2) * 3.5;
+    const tilt = Math.sin(bearWiggle * Math.PI * 4) * bearWiggle * 0.16;
     ctx.save();
     ctx.translate(x, y + bob);
+    ctx.rotate(tilt);
 
     // 柔和落地投影
     ctx.fillStyle = 'rgba(42, 32, 24, 0.24)';
@@ -893,6 +1027,50 @@ export function mountTreeTheater({
     ctx.arc(2, -12, 2, 0.05 * Math.PI, 0.9 * Math.PI);
     ctx.stroke();
 
+    // 树点亮后小白熊藏着私房礼物（围巾雪球 / 金鲑鱼卵）时的灵动小提示气泡
+    if (hasPendingBearSecret()) {
+      const unlocked = store.getState().unlockedOrnaments || [];
+      const showGolden = unlocked.includes('scarf_ball') || Boolean(store.getState().finaleVideoWatched);
+      const floatY = -43 + Math.sin(time * 4.2) * 3;
+      const pulse = 0.75 + 0.25 * Math.sin(time * 5);
+      const glow = ctx.createRadialGradient(0, floatY, 2, 0, floatY, 17);
+      glow.addColorStop(0, `rgba(255, 204, 88, ${(0.72 * pulse).toFixed(2)})`);
+      glow.addColorStop(1, 'rgba(255, 204, 88, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, floatY, 17, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff9eb';
+      ctx.strokeStyle = '#e5a93b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, floatY, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (showGolden) {
+        const miniAmber = ctx.createRadialGradient(-2, floatY - 2, 1, 0, floatY, 6);
+        miniAmber.addColorStop(0, '#fff2ad');
+        miniAmber.addColorStop(0.65, '#f59e0b');
+        miniAmber.addColorStop(1, '#c25e00');
+        ctx.fillStyle = miniAmber;
+        ctx.beginPath();
+        ctx.arc(0, floatY, 5.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff5436';
+        ctx.beginPath();
+        ctx.arc(0.7, floatY + 0.6, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#d9534f';
+        ctx.font = '800 11px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✦', 0, floatY + 0.5);
+      }
+    }
+
     ctx.restore();
   }
 
@@ -933,15 +1111,68 @@ export function mountTreeTheater({
 
     const geo = getTreeGeo();
     const bearX = Math.min(width - 44, geo.cx + geo.halfBaseW + 18);
-    const bearY = geo.bottomY + 17;
-    if (Math.abs(px - bearX) < 32 && Math.abs(py - bearY) < 38) {
+    const bearY = geo.bottomY + 20;
+    if (Math.abs(px - bearX) < 36 && Math.abs(py - bearY) < 44) {
       clearTimeout(guideTimer);
-      if (!treeLit) { explainNextStep(); return; }
-      const first = discoverEgg('bear');
-      selectedOrnament = SECRET_ORNAMENT;
-      finishBarEl.classList.add('hidden'); basketPanelEl.classList.remove('hidden');
-      renderBasket(); spawnSparkles(bearX - 15, bearY, 10, '#ffe0a1');
-      bearGuide(first ? '嘘，这是我的私藏围巾雪球，送给你啦！已经帮你选好，点一下树枝就能挂上去。' : '围巾雪球一直在装饰筐里哦，再选一个喜欢的位置挂上吧！');
+      bearWiggle = 1;
+      if (!treeLit) {
+        audio.playTap();
+        explainNextStep();
+        return;
+      }
+
+      const unlocked = store.getState().unlockedOrnaments || [];
+      const hasScarf = unlocked.includes('scarf_ball');
+      const hasGolden = unlocked.includes('golden_egg');
+      const videoWatched = Boolean(store.getState().finaleVideoWatched);
+      bearPokeCount += 1;
+
+      // 第 1 阶段：还没领过围巾雪球（除非已看完结局短片且领过围巾，否则先送围巾雪球）
+      if (!hasScarf && !videoWatched) {
+        discoverEgg('bear');
+        selectedOrnament = SECRET_ORNAMENT;
+        finishBarEl.classList.add('hidden');
+        basketPanelEl.classList.remove('hidden');
+        renderBasket();
+        spawnSparkles(bearX - 15, bearY, 10, '#ffe0a1');
+        audio.playOrnamentHang();
+        bearGuide('嘘，这是我私藏的围巾雪球，送给你挂树上啦！（小口袋里可没藏别的东西咯……大概吧？）');
+        return;
+      }
+
+      // 第 2 阶段：领完围巾雪球后继续戳小熊 —— 先害羞捂口袋，再戳就受不了掏出“金鲑鱼卵”！（看完短片回来一拍即送）
+      if (!hasGolden) {
+        if (!videoWatched && bearPokeCount <= 2) {
+          selectedOrnament = SECRET_ORNAMENT;
+          finishBarEl.classList.add('hidden');
+          basketPanelEl.classList.remove('hidden');
+          renderBasket();
+          audio.playTap();
+          spawnSparkles(bearX - 10, bearY - 10, 6, '#ffd166');
+          bearGuide('哎呀好痒！别一直戳我嘛……小口袋真的快捂不住啦！');
+          return;
+        }
+        discoverEgg('bear');
+        if (typeof store.unlockGoldenEgg === 'function') store.unlockGoldenEgg();
+        selectedOrnament = GOLDEN_EGG_ORNAMENT;
+        finishBarEl.classList.add('hidden');
+        basketPanelEl.classList.remove('hidden');
+        renderBasket();
+        spawnSparkles(bearX - 15, bearY - 8, 14, '#ffb703');
+        spawnSparkles(bearX - 10, bearY - 4, 6, '#ff6b35');
+        audio.playOrnamentHang();
+        bearGuide('好啦好啦受不了你啦！嘘——这是来打工的小章鱼偷偷塞给我的「金鲑鱼卵」，记得帮我保密哦——');
+        return;
+      }
+
+      // 第 3 阶段：两份隐藏礼物都已收入筐中
+      selectedOrnament = selectedOrnament?.id === 'golden_egg' ? SECRET_ORNAMENT : GOLDEN_EGG_ORNAMENT;
+      finishBarEl.classList.add('hidden');
+      basketPanelEl.classList.remove('hidden');
+      renderBasket();
+      audio.playTap();
+      spawnSparkles(bearX - 12, bearY - 6, 8, '#ffe0a1');
+      bearGuide('呼呼，口袋真的一滴都不剩啦！金鲑鱼卵和围巾雪球都在筐里，挑喜欢的位置挂吧～');
       return;
     }
 
@@ -961,22 +1192,44 @@ export function mountTreeTheater({
       return;
     }
 
-    // 3. 在绿色树枝范围内挂上挂件
+    // 3. 若圣诞树已点亮且挂件筐处于收起状态，轻点已挂好的小挂件会叮铃发光，不会误挂重复挂件
+    const isBasketOpen = !basketPanelEl.classList.contains('hidden');
+    if (treeLit && !isBasketOpen) {
+      for (let i = placements.length - 1; i >= 0; i--) {
+        const p = placements[i];
+        if (Math.hypot(px - p.nx * width, py - p.ny * height) <= 20) {
+          audio.playOrnamentHang();
+          spawnSparkles(p.nx * width, p.ny * height, 8, '#ffe599');
+          return;
+        }
+      }
+      return;
+    }
+
+    // 4. 装饰态下在绿色树枝范围内挂上挂件
     if (selectedOrnament && isInsideTree(px, py)) {
       placeOrnamentAt(selectedOrnament, px, py);
-    } else if (py < height * 0.68) {
-      bearGuide('挂在绿色的树枝上就好啦！先选一个你喜欢的小装饰吧～');
+    } else if (py < height * 0.66) {
+      bearGuide('挂在绿色的松树枝上就好啦～');
     }
   });
 
   const onGlobalMove = (e) => {
     if (!draggingOrnament) return;
+    if (activeDragPointerId !== null && e.pointerId !== undefined && e.pointerId !== activeDragPointerId) return;
     dragPos = clientToCanvas(e.clientX, e.clientY);
   };
 
   const onGlobalUp = (e) => {
     isHoldingStar = false;
     if (!draggingOrnament) return;
+    if (activeDragPointerId !== null && e.pointerId !== undefined && e.pointerId !== activeDragPointerId) return;
+    activeDragPointerId = null;
+    if (e?.type === 'pointercancel') {
+      draggingOrnament = null;
+      dragPos = null;
+      return;
+    }
     const dropPt = clientToCanvas(e.clientX, e.clientY);
     const item = draggingOrnament;
     draggingOrnament = null;
@@ -987,9 +1240,17 @@ export function mountTreeTheater({
     }
   };
 
+  const onWindowBlur = () => {
+    isHoldingStar = false;
+    draggingOrnament = null;
+    dragPos = null;
+    activeDragPointerId = null;
+  };
+
   window.addEventListener('pointermove', onGlobalMove);
   window.addEventListener('pointerup', onGlobalUp);
   window.addEventListener('pointercancel', onGlobalUp);
+  window.addEventListener('blur', onWindowBlur);
 
   undoBtnEl.addEventListener('click', () => {
     audio.unlock();
@@ -1020,7 +1281,16 @@ export function mountTreeTheater({
     audio.playTap();
     finishBarEl.classList.add('hidden');
     basketPanelEl.classList.remove('hidden');
+    syncBearBubbleOffset();
     bearGuide('当然可以继续挂！选个喜欢的装饰吧，挂歪一点也很可爱。');
+  });
+
+  container.querySelector('#tree-edit-done')?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playTap();
+    basketPanelEl.classList.add('hidden');
+    finishBarEl.classList.remove('hidden');
+    syncBearBubbleOffset();
   });
 
   container.querySelector('#tree-btn-next')?.addEventListener('click', () => {
@@ -1047,6 +1317,7 @@ export function mountTreeTheater({
     basketPanelEl.classList.add('hidden');
     finishBarEl.classList.remove('hidden');
   }
+  syncBearBubbleOffset();
   const guideTimer = setTimeout(() => { if (!destroyed) explainNextStep(); }, 650);
   rafId = requestAnimationFrame(loop);
 
@@ -1054,12 +1325,14 @@ export function mountTreeTheater({
     destroyed = true;
     clearTimeout(guideTimer);
     guideRoot?.classList.remove('tree-guide-dialogue');
+    guideRoot?.style?.removeProperty?.('--tree-dialogue-bottom');
     dialogue.clear();
     if (rafId) cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('pointermove', onGlobalMove);
     window.removeEventListener('pointerup', onGlobalUp);
     window.removeEventListener('pointercancel', onGlobalUp);
+    window.removeEventListener('blur', onWindowBlur);
     container.innerHTML = '';
   };
 }

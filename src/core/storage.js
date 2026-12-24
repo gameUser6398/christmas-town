@@ -43,9 +43,9 @@ export const THEATER_META = {
     number: 5,
     name: '冬日邮递员',
     shortName: '冬日邮递员',
-    icon: '💌',
+    icon: '🎁',
     ornamentId: 'wax_card',
-    ornamentName: '冬夜正式贺卡',
+    ornamentName: '冬夜平安果礼盒',
     stageLabel: '已上线',
     irisShape: 'star',
   },
@@ -66,6 +66,7 @@ function createDefaultState() {
     treePlacements: [],
     cardUnlocked: false,
     grandFinaleShown: false,
+    finaleVideoWatched: false,
     introSeen: false,
     muted: false,
   };
@@ -90,6 +91,7 @@ class ProgressStore {
         unlockedOrnaments: Array.isArray(parsed.unlockedOrnaments) ? parsed.unlockedOrnaments : [],
         treePlacements: Array.isArray(parsed.treePlacements) ? parsed.treePlacements : [],
         discoveredEggs: Array.isArray(parsed.discoveredEggs) ? [...new Set(parsed.discoveredEggs.filter(id => ['moon', 'cat', 'bear', 'snowman', 'drum'].includes(id)))] : [],
+        finaleVideoWatched: Boolean(parsed.finaleVideoWatched),
       };
       loaded.unlockedOrnaments = loaded.unlockedOrnaments.filter((id) => id !== 'plane');
       if (loaded.completed.tree && !loaded.unlockedOrnaments.includes('tree_star')) loaded.unlockedOrnaments.push('tree_star');
@@ -170,6 +172,24 @@ class ProgressStore {
       this.state.grandFinaleShown = true;
       this._save();
     }
+  }
+
+  markFinaleVideoWatched() {
+    if (!this.state.finaleVideoWatched) {
+      this.state.finaleVideoWatched = true;
+      this._save();
+      return true;
+    }
+    return false;
+  }
+
+  unlockGoldenEgg() {
+    if (!this.state.unlockedOrnaments.includes('golden_egg')) {
+      this.state.unlockedOrnaments.push('golden_egg');
+      this._save();
+      return true;
+    }
+    return false;
   }
 
   setMuted(muted) {

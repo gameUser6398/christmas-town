@@ -307,3 +307,322 @@ test('主流程实际接入设置名单与结局提示，未通关预览不会�
  assert.match(messages.at(-1),/右上角.*设置/);assert.ok(base.e('#egg-list').innerHTML.includes('摘一颗冬夜流星'));
  store.discoverEgg('moon');assert.match(base.e('#egg-list').innerHTML,/已发现/);
 });
+
+test('层次二：11.60 MHz 神秘海边电台触发合成节拍且播完小猫主动拨走旋钮，不出现生硬“片段结束”',()=>{
+  let festCalls=0,festEndCb=null;
+  const toasts=[];
+  const audio=new Proxy({
+    playSynthSquidFest:(opts)=>{festCalls++;festEndCb=opts?.onClipEnd;},
+  },{get:(o,k)=>o[k]||(()=>{})});
+  const dialogue={toast:(t)=>toasts.push(t),clear(){},say:()=>Promise.resolve()};
+  const h=harness('src/scenes/radioTheater.js','mountRadioTheater',{audio,dialogue});
+  const unmount=h.api.mountRadioTheater({container:h.container});
+  assert.ok(h.container.html.includes('✦ 11.60'));
+  // 从 9.20 拖到 11.60 (+2.40 MHz)
+  drag(h,10,10+2.4/4.4*362);
+  assert.equal(h.e('#radio-freq-num').textContent,'11.60');
+  assert.equal(h.e('#radio-signal-text').textContent,'11.60 · ♪ 神秘海边电台');
+  assert.equal(festCalls,1);
+  assert.match(toasts.at(-1),/海边热闹小镇的祭典广播/);
+  h.frame(100);
+  // 短片段结束后小猫主动把旋钮拨开（11.60 -> 11.42），不自动连播，指示灯不写“片段结束”
+  festEndCb?.();
+  assert.equal(festCalls,1);
+  assert.equal(h.e('#radio-freq-num').textContent,'11.42');
+  assert.match(h.e('#radio-signal-text').textContent,/小猫.*把旋钮拨走/);
+  assert.equal(h.e('#radio-signal-text').textContent.includes('片段结束'),false);
+  // 继续向右拖到 12.25 (+0.83 MHz) 依然精准命中目标频道
+  drag(h,10,10+0.83/4.4*362);
+  assert.equal(h.e('#radio-freq-num').textContent,'12.25');
+  unmount();
+});
+
+test('层次二：小鼓手前3拍保持纯暖光，第4拍高潮与通关自由敲鼓混入圣诞果冻彩墨',async()=>{
+  const math=Object.create(Math);
+  let seq=0;
+  const seqVals=[0.1,0.5,0.9,0.2,0.7];
+  math.random=()=>seqVals[seq++%seqVals.length];
+  const fills=[];
+  const h=harness('src/scenes/drumTheater.js','mountDrumTheater',{Math:math});
+  const customCtx=new Proxy({},{
+    get:(_,k)=>k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}
+  });
+  Object.defineProperty(customCtx,'fillStyle',{
+    set(v){fills.push(String(v));},
+    get(){return '#000';}
+  });
+  h.e('#drum-canvas').getContext=()=>customCtx;
+  const unmount=h.api.mountDrumTheater({container:h.container});
+  const tick=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();};
+  h.runTimer(380);await tick();
+  // 第 1 拍：不应出现彩墨红/松绿
+  h.e('#rhythm-pad-btn').fire('pointerdown');
+  fills.length=0;h.frame(50);
+  assert.equal(fills.includes('#ff4d6d')||fills.includes('#2ec4b6'),false);
+  h.runTimer(520);await tick();
+  // 第 2 拍
+  h.e('#rhythm-pad-btn').fire('pointerdown');
+  h.runTimer(540);await tick();
+  // 第 3 拍
+  h.e('#rhythm-pad-btn').fire('pointerdown');
+  h.runTimer(420);await tick();
+  // 第 4 拍高潮：应混入圣诞红 #ff4d6d 或荧光松绿 #2ec4b6 果冻彩墨点
+  h.e('#rhythm-pad-btn').fire('pointerdown');
+  fills.length=0;h.frame(120);
+  assert.equal(fills.includes('#ff4d6d')||fills.includes('#2ec4b6'),true);
+  unmount();
+});
+
+test('层次二：许愿圣诞树——挂装饰台词灵动不重复；点亮后连续戳小熊依次解锁围巾雪球与金鲑鱼卵；收起筐时不误挂',()=>{
+  const storage=harness('src/core/storage.js','ProgressStore');
+  let raw=null;
+  storage.sandbox.window.localStorage.getItem=()=>raw;
+  storage.sandbox.window.localStorage.setItem=(_,v)=>{raw=v;};
+  const s=new storage.api.ProgressStore();
+  s.markCompleted('tree');
+
+  const messages=[];
+  const dialogue={toast:(t)=>messages.push(t),say:()=>Promise.resolve(),clear(){}};
+  const h1=harness('src/scenes/treeTheater.js','mountTreeTheater',{store:s,discoverEgg:id=>s.discoverEgg(id),dialogue});
+  let unmount=h1.api.mountTreeTheater({container:h1.container});
+
+  // 树已点亮且挂件筐关闭时，误点树面不会偷偷多挂挂件
+  h1.e('#tree-canvas').fire('pointerdown',{clientX:195,clientY:350});
+  assert.equal(s.getState().treePlacements.length,0);
+
+  // 第 1 次戳小白熊：送围巾雪球
+  h1.e('#tree-canvas').fire('pointerdown',{clientX:345,clientY:488});
+  assert.equal(s.getState().unlockedOrnaments.includes('scarf_ball'),true);
+  assert.equal(s.getState().unlockedOrnaments.includes('golden_egg'),false);
+
+  // 第 2 次戳小白熊：害羞捂口袋
+  h1.e('#tree-canvas').fire('pointerdown',{clientX:345,clientY:488});
+  assert.match(messages.at(-1),/好痒|小口袋/);
+  assert.equal(s.getState().unlockedOrnaments.includes('golden_egg'),false);
+
+  // 第 3 次继续戳小白熊：受不了掏出“金鲑鱼卵”并选中，可直接挂上树！
+  h1.e('#tree-canvas').fire('pointerdown',{clientX:345,clientY:488});
+  assert.equal(s.getState().unlockedOrnaments.includes('golden_egg'),true);
+  assert.match(messages.at(-1),/受不了.*小章鱼.*金鲑鱼卵/);
+  assert.ok(h1.e('#basket-grid').innerHTML.includes('金鲑鱼卵'));
+  assert.equal(h1.e('#basket-grid').classList.contains('expanded'),true);
+  h1.e('#tree-canvas').fire('pointerdown',{clientX:195,clientY:350});
+  assert.equal(s.getState().treePlacements.at(-1).kind,'golden_egg');
+  h1.frame(80);
+  unmount();
+
+  // 存档刷新保留并在 resetAll 时清空
+  s.markFinaleVideoWatched();
+  const reloaded=new storage.api.ProgressStore();
+  assert.equal(reloaded.getState().finaleVideoWatched,true);
+  assert.ok(reloaded.getState().unlockedOrnaments.includes('golden_egg'));
+  reloaded.resetAll();
+  assert.equal(reloaded.getState().finaleVideoWatched,false);
+  assert.equal(reloaded.getState().unlockedOrnaments.includes('golden_egg'),false);
+});
+
+test('层次二：主流程 3/4 进度提示、熊先生无线电派单、彩墨弹窗、动态短片兜底与映后引导闭环',async()=>{
+  const base=harness('src/core/storage.js','ProgressStore,THEATER_META,THEATER_ORDER');
+  const store=new base.api.ProgressStore();
+  const eggs=harness('src/core/eggs.js','eggListMarkup');
+  const finaleMod=harness('src/scenes/finaleShow.js','mountFinaleFallbackShow');
+  const said=[],toasts=[];
+  let radioBeeps=0,inkPops=0,loadOnStartCalls=0;
+  const audio=new Proxy({
+    isMuted:()=>false,
+    setMuted(){},
+    loadGameAudioOnStart:(opts)=>{loadOnStartCalls++;opts?.onProgress?.(0.6);opts?.onProgress?.(1);return Promise.resolve();},
+    playRadioDispatchBeep:()=>radioBeeps++,
+    playInkSplatPop:()=>inkPops++,
+  },{get:(o,k)=>o[k]||(()=>{})});
+  const h=harness('src/main.js','townScene,updateProgressUI',{
+    store,
+    THEATER_META:base.api.THEATER_META,
+    THEATER_ORDER:base.api.THEATER_ORDER,
+    document:{getElementById:id=>base.e('#'+id)},
+    eggListMarkup:eggs.api.eggListMarkup,
+    mountFinaleFallbackShow:finaleMod.api.mountFinaleFallbackShow,
+    TownScene:class{constructor(options){this.options=options;} resize(){} setActive(){} playGrandFinaleBanner(){}},
+    transitions:{iris:async(_,mid)=>{mid?.();},isBusy:()=>false},
+    audio,
+    dialogue:{
+      say:(lines)=>{said.push(lines);return Promise.resolve();},
+      toast:(text)=>toasts.push(text),
+      clear(){},
+    },
+  });
+
+  // 0) 首屏进入网页时不提前预加载音频资源；点击“开启音效并起飞”才展示装载进度动画并按需加载
+  assert.equal(loadOnStartCalls,0);
+  base.e('#btn-start-journey').fire('click');
+  assert.equal(loadOnStartCalls,1);
+  assert.equal(base.e('#btn-start-journey').classList.contains('hidden'),true);
+  assert.equal(base.e('#splash-loading-box').classList.contains('hidden'),false);
+
+  // 1) 点亮 3 个角落时底部提示神秘圣诞惊喜（不生硬剧透）
+  ['drum','radio','tree'].forEach(id=>store.markCompleted(id));
+  h.api.updateProgressUI();
+  assert.match(base.e('#town-hint-text').textContent,/就差最后 1 个温暖角落[\s\S]*神秘圣诞惊喜/);
+
+  // 1b) 手账标题连点 5 次才展开隐藏开发者预览区
+  base.e('#dev-debug-section').classList.add('hidden');
+  for(let i=0;i<4;i++)base.e('#modal-title-heading').fire('click');
+  assert.equal(base.e('#dev-debug-section').classList.contains('hidden'),true);
+  base.e('#modal-title-heading').fire('click');
+  assert.equal(base.e('#dev-debug-section').classList.contains('hidden'),false);
+
+  // 2) 第 4 个角落点亮并拉完横幅 -> 同时提醒设置彩蛋与熊先生商会加急派单 -> 彩墨溅屏派单卡弹出
+  store.markCompleted('window');
+  h.api.townScene.options.onFinaleComplete();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(radioBeeps,1);
+  assert.equal(said.at(-1).length,3);
+  assert.match(said.at(-1)[0],/右上角 ⚙️ 设置/);
+  assert.match(said.at(-1)[1],/熊先生商会 · 圣诞加急派单/);
+  assert.equal(inkPops,1);
+  assert.equal(base.e('#finale-dispatch-overlay').classList.contains('hidden'),false);
+
+  // 3) 点“稍后再看”可收起到地图显眼的「熊先生商会 · 圣诞加急派单」任务入口与设置菜单
+  base.e('#btn-later-finale-video').fire('click');
+  assert.equal(base.e('#finale-dispatch-overlay').classList.contains('hidden'),true);
+  assert.equal(base.e('#btn-town-finale-badge').classList.contains('hidden'),false);
+  assert.match(base.e('#town-finale-badge-text').textContent,/熊先生商会 · 圣诞加急派单/);
+  assert.equal(base.e('#finale-modal-section').classList.contains('hidden'),false);
+
+  // 4) 点击播放圣诞特别短片（无 MP4 时无缝启动内置动态彩墨短片兜底）并完成收尾
+  base.e('#btn-watch-finale-video').fire('click');
+  assert.equal(base.e('#finale-video-overlay').classList.contains('hidden'),false);
+  assert.equal(base.e('#finale-fallback-canvas').classList.contains('hidden'),false);
+  base.e('#btn-close-finale-video').fire('click');
+  await Promise.resolve();
+  assert.equal(store.getState().finaleVideoWatched,true);
+  assert.match(toasts.at(-1),/许愿圣诞树.*小白熊/);
+  assert.match(base.e('#town-hint-text').textContent,/派送与特别加班都圆满完成/);
+});
+
+test('健壮性：地图画航线期间忽略第二根手指干扰，窗口失焦自动安全复位',()=>{
+  let blurHandler=null;
+  const h=harness('src/scenes/townScene.js','TownScene',{
+    window:{
+      devicePixelRatio:1,
+      addEventListener:(type,fn)=>{if(type==='blur')blurHandler=fn;},
+      removeEventListener(){},
+      localStorage:{getItem:()=>null,setItem(){}},
+    },
+  });
+  const town=new h.api.TownScene({canvas:h.container});
+  town._onPointerDown({clientX:100,clientY:200,pointerId:1});
+  town._onPointerMove({clientX:140,clientY:220,pointerId:1});
+  const lenAfterFinger1=town.rawPath.length;
+  // 第二根手指误触不应篡改路径或提前结束手势
+  town._onPointerMove({clientX:350,clientY:650,pointerId:2});
+  town._onPointerUp({clientX:350,clientY:650,pointerId:2,type:'pointerup'});
+  assert.equal(town.mode,'drawing');
+  assert.equal(town.rawPath.length,lenAfterFinger1);
+  // 窗口失焦安全取消绘制，不卡死在 drawing 态
+  blurHandler?.();
+  assert.equal(town.mode,'idle');
+  assert.equal(town.isPointerDown,false);
+  assert.equal(town.rawPath.length,0);
+});
+
+test('层次二：内置 15 秒章章圣诞打工动态短片兜底完整演完三幕并触发结束与重播',()=>{
+  let ended=0,stamps=0;
+  const audio=new Proxy({playStampClear:()=>stamps++},{get:(o,k)=>o[k]||(()=>{})});
+  const h=harness('src/scenes/finaleShow.js','mountFinaleFallbackShow',{audio});
+  const show=h.api.mountFinaleFallbackShow({canvas:h.container,onEnded:()=>ended++});
+  let now=0;
+  h.sandbox.performance.now=()=>now;
+  for(let step=0;step<340;step++){
+    now+=50;
+    h.frame(now);
+  }
+  assert.equal(stamps,1);
+  assert.equal(ended,1);
+  show.restart();
+  now+=50;
+  h.frame(now);
+  show.stop();
+});
+
+test('层次二：冬日邮递员擦雾 0%->50% 小章鱼偷看、50% 惊觉潜墨溜走、解开丝带拆出平安果礼盒，且无内部编号',()=>{
+  let diveSounds=0,boxOpenSounds=0;
+  const audio=new Proxy({
+    playOctoStealthDive:()=>diveSounds++,
+    playGiftBoxOpen:()=>boxOpenSounds++,
+  },{get:(o,k)=>o[k]||(()=>{})});
+  const h=harness('src/scenes/windowTheater.js','mountWindowTheater',{audio});
+  const unmount=h.api.mountWindowTheater({container:h.container});
+  assert.equal(h.container.html.includes('3 号圣诞树'),false);
+  assert.ok(h.container.html.includes('小镇的许愿圣诞树'));
+  assert.ok(h.container.html.includes('拉开礼盒丝带'));
+  assert.ok(h.container.html.includes('冬夜平安果'));
+
+  const octoX=390*0.66;
+  h.translations.length=0;
+  h.frame(50);
+  // 初始未擦到 50% 时，小章鱼在窗外右下雪坡偷看
+  assert.ok(h.translations.some(([x])=>Math.abs(x-octoX)<4));
+  assert.equal(diveSounds,0);
+
+  // 逐步擦拭雾气超过 50%（但不满 100%）：触发一次潜墨音效与潜伏动画
+  const frost=h.e('#window-frost-canvas');
+  for(let y=40;y<360;y+=45){
+    for(let x=40;x<340;x+=45){
+      frost.fire('pointerdown',{clientX:x,clientY:y});
+      if(Number(h.e('#wipe-pct').textContent)>=52)break;
+    }
+    if(Number(h.e('#wipe-pct').textContent)>=52)break;
+  }
+  assert.ok(Number(h.e('#wipe-pct').textContent)>=50);
+  assert.equal(diveSounds,1);
+
+  // 经过 ~1 秒潜墨动画后小章鱼彻底隐没进雪堆，把纯净冬夜留给小鹿与礼盒
+  let t=50;
+  for(let i=0;i<24;i++){t+=50;h.frame(t);}
+  h.translations.length=0;
+  t+=50;h.frame(t);
+  assert.equal(h.translations.some(([x])=>Math.abs(x-octoX)<4),false);
+
+  // 擦完剩余雾气 -> 小鹿在窗台放下丝带礼盒 -> 向右拉开丝带打开平安果礼盒
+  for(let y=360;y<740;y+=45){
+    for(let x=30;x<370;x+=45){
+      frost.fire('pointerdown',{clientX:x,clientY:y});
+    }
+  }
+  h.runTimer(3000);
+  t+=50;h.frame(t); // 绘制窗台微缩丝带礼盒无报错
+  h.e('#btn-summon-envelope').fire('click');
+  assert.equal(h.e('#envelope-stage').classList.contains('hidden'),false);
+  const track=h.e('#envelope-seal-track');
+  track.fire('pointerdown',{clientX:20});
+  track.fire('pointermove',{clientX:340});
+  track.fire('pointerup',{clientX:340});
+  assert.equal(boxOpenSounds,1);
+  assert.equal(h.e('#formal-card-overlay').classList.contains('hidden'),false);
+  assert.deepEqual(h.completions,['window']);
+
+  // 点“再看窗景”后小章鱼重新回到雪坡偷看
+  h.e('#win-btn-replay').fire('click');
+  h.translations.length=0;
+  t+=50;h.frame(t);
+  assert.ok(h.translations.some(([x])=>Math.abs(x-octoX)<4));
+  unmount();
+});
+
+test('细节润色：小鼓手通关自由敲鼓首次触发时弹出小企鹅俏皮回应气泡',()=>{
+  const toasts=[];
+  const dialogue={toast:(text,opts)=>toasts.push({text,opts}),say:()=>Promise.resolve(),clear(){}};
+  const h=harness('src/scenes/drumTheater.js','mountDrumTheater',{
+    store:{isCompleted:()=>true},
+    discoverEgg:()=>true,
+    dialogue,
+  });
+  const unmount=h.api.mountDrumTheater({container:h.container});
+  h.e('#drum-canvas').fire('pointerdown',{clientX:177,clientY:383});
+  assert.equal(toasts.length,1);
+  assert.match(toasts[0].text,/舞台交给你啦，想怎么敲都行/);
+  assert.equal(toasts[0].opts.speaker,'小企鹅');
+  unmount();
+});

@@ -32,7 +32,7 @@
         <button id="btn-audio-toggle" class="hud-icon-btn" type="button" aria-label="开关音效" title="开关音效">
           🔊
         </button>
-        <button id="btn-reset-menu" class="hud-icon-btn" type="button" aria-label="设置与小镇秘密" title="设置与小镇秘密">
+        <button id="btn-reset-menu" class="hud-icon-btn" type="button" aria-label="小镇飞行手账" title="小镇飞行手账">
           ⚙️
         </button>
       </div>
@@ -43,6 +43,12 @@
       <!-- 4号小镇主舞台 -->
       <section id="scene-town" class="scene active" aria-label="雪夜圣诞小镇导览地图">
         <canvas id="town-canvas" class="stage-canvas"></canvas>
+        <!-- 右下角熊先生商会 · 圣诞加急派单任务入口（通关横幅后解锁） -->
+        <button id="btn-town-finale-badge" class="town-finale-badge hidden" type="button" aria-label="熊先生商会圣诞加急派单">
+          <span class="finale-badge-dot" id="town-finale-badge-dot"></span>
+          <span id="town-finale-badge-text">🐻 熊先生商会 · 圣诞加急派单</span>
+        </button>
+
         <!-- 航线提示浮条 -->
         <div id="town-hint-bar" class="town-hint-bar">
           <span class="hint-dot"></span>
@@ -122,51 +128,129 @@
       </div>
     </div>
 
-    <!-- 开场门扉（同时用于 iOS Safari AudioContext 解锁） -->
+    <!-- 开场门扉（同时用于 iOS Safari AudioContext 解锁与点击后按需加载资源） -->
     <div id="splash-overlay" class="splash-overlay">
       <div class="splash-card">
-        <div class="splash-emblem">
+        <div class="splash-emblem" id="splash-emblem">
           <div class="emblem-halo"></div>
           <span class="emblem-icon">✈️</span>
           <span class="emblem-sub">🎄</span>
         </div>
-        <div class="splash-tag">2026 WINTER DIORAMA</div>
+        <div class="splash-tag">2026 CHRISTMAS TOWN</div>
         <h1 class="splash-title">雪夜圣诞小镇</h1>
         <p class="splash-desc">
-          驯鹿们集体请年假去泡温泉了，<br />
-          快帮柴犬机长画条航线，把圣诞惊喜送到 4 个温暖角落吧。
+          驯鹿们集体请年假去泡温泉啦，<br />
+          快帮柴犬机长画条航线，<br />
+          把圣诞惊喜派送到小镇各个温暖的角落吧！
         </p>
         <button id="btn-start-journey" class="btn-clay btn-clay-red btn-start" type="button">
           ✨ 开启音效并起飞
         </button>
+        <div id="splash-loading-box" class="splash-loading-box hidden" aria-live="polite">
+          <div class="splash-load-track">
+            <div id="splash-load-fill" class="splash-load-fill"></div>
+            <span id="splash-load-plane" class="splash-load-plane" aria-hidden="true">✈️</span>
+          </div>
+          <p id="splash-load-text" class="splash-load-text">正在装载圣诞音乐与惊喜资源…</p>
+        </div>
         <p class="splash-note">纯触屏/鼠标互动 · 无需任何设备权限</p>
       </div>
     </div>
 
-    <!-- 轻量设置/测试弹窗（便于验收与重置进度） -->
+    <!-- 小镇飞行手账弹窗（连点标题 5 次可展开隐藏开发预览区） -->
     <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>小镇设置</h2>
+          <h2 id="modal-title-heading" class="modal-title-secret">小镇飞行手账</h2>
           <button id="btn-close-modal" class="modal-close" type="button" aria-label="关闭">✕</button>
         </div>
         <div class="modal-body">
           <div class="status-grid" id="modal-status-grid"></div>
+          <div id="finale-modal-section" class="hidden">
+            <div class="modal-section-title">熊先生商会 · 圣诞加急派单</div>
+            <div class="modal-btn-row">
+              <button id="btn-replay-finale-modal" class="btn-clay btn-clay-red btn-sm btn-block" type="button">
+                🐻 接下任务 · 播放圣诞特别短片
+              </button>
+            </div>
+          </div>
           <div class="modal-section-title">雪夜里的小秘密</div>
           <div id="egg-list" aria-live="polite"></div>
-          <div class="modal-section-title">转场演出预览</div>
-          <div class="modal-btn-row">
-            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-tree" type="button">🎄 圣诞树剪影</button>
-            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-cat" type="button">🐱 小猫剪影</button>
-            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="sleigh" type="button">🛷 雪橇扫屏</button>
-            <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="clouds" type="button">☁️ 云层返回</button>
+          <div id="dev-debug-section" class="hidden">
+            <div class="modal-section-title">开发者演出预览</div>
+            <div class="modal-btn-row">
+              <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-tree" type="button">🎄 圣诞树剪影</button>
+              <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="iris-cat" type="button">🐱 小猫剪影</button>
+              <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="sleigh" type="button">🛷 雪橇扫屏</button>
+              <button class="btn-clay btn-clay-cream btn-sm" data-demo-transition="clouds" type="button">☁️ 云层返回</button>
+              <button id="btn-trigger-finale" class="btn-clay btn-clay-gold btn-sm" type="button">🎉 预览全通关横幅</button>
+            </div>
           </div>
-          <div class="modal-section-title">进度管理</div>
+          <div class="modal-section-title">飞行记录</div>
           <div class="modal-btn-row">
-            <button id="btn-trigger-finale" class="btn-clay btn-clay-gold btn-sm" type="button">🎉 预览全通关横幅</button>
-            <button id="btn-reset-progress" class="btn-clay btn-clay-red btn-sm" type="button">🧹 重置全部进度</button>
+            <button id="btn-reset-progress" class="btn-clay btn-clay-cream btn-sm btn-block" type="button">🧹 重置全部进度</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- 压轴转折：果冻彩墨溅屏 + 熊先生商会圣诞加急派单弹窗 -->
+    <div id="finale-dispatch-overlay" class="finale-dispatch-overlay hidden" role="dialog" aria-modal="true" aria-label="熊先生圣诞加急派单">
+      <div class="ink-splat-layer" id="ink-splat-layer" aria-hidden="true">
+        <span class="ink-splat splat-1"></span>
+        <span class="ink-splat splat-2"></span>
+        <span class="ink-splat splat-3"></span>
+        <span class="ink-splat splat-4"></span>
+        <span class="ink-splat splat-5"></span>
+      </div>
+      <div class="dispatch-card" id="finale-dispatch-card">
+        <div class="dispatch-hazard-band" aria-hidden="true"></div>
+        <div class="dispatch-badge">✦ 圣诞特别加班 · 任务达标 ✦</div>
+        <h2 class="dispatch-title">熊先生商会 · 圣诞加急派单</h2>
+        <p class="dispatch-desc">
+          柴犬机长已把打工章章们空运到小镇上空，<br />
+          快看看它们怎么用圣诞彩墨点亮冬夜吧！
+        </p>
+        <div class="dispatch-actions">
+          <button id="btn-watch-finale-video" class="btn-clay btn-clay-red dispatch-main-btn" type="button">
+            🐙 接收空投 · 播放圣诞特别短片 🎬
+          </button>
+          <button id="btn-later-finale-video" class="btn-clay btn-clay-cream btn-sm" type="button">
+            稍后再看（可在右下角或 ⚙️ 随时打开）
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全屏有声 AI 结算短片剧场浮层（含内置动态彩墨短片无缝兜底） -->
+    <div id="finale-video-overlay" class="finale-video-overlay hidden" role="dialog" aria-modal="true" aria-label="圣诞特别短片播放器">
+      <div class="finale-video-topbar">
+        <span class="finale-video-tag">✦ 圣诞特别加班 · 胜利结算短片 ✦</span>
+        <button id="btn-close-finale-video" class="finale-close-pill" type="button" aria-label="返回小镇">
+          ✕ 返回小镇
+        </button>
+      </div>
+
+      <div class="finale-video-stage">
+        <video
+          id="finale-video-player"
+          class="finale-video-el hidden"
+          data-src="./assets/video/splatoon_christmas_finale.mp4"
+          playsinline
+          webkit-playsinline
+          controls
+          preload="none"
+        ></video>
+        <canvas id="finale-fallback-canvas" class="finale-fallback-canvas hidden"></canvas>
+      </div>
+
+      <div id="finale-video-endbar" class="finale-video-endbar hidden">
+        <button id="btn-finish-finale-video" class="btn-clay btn-clay-gold" type="button">
+          ✨ 返回雪夜小镇
+        </button>
+        <button id="btn-replay-finale-video" class="btn-clay btn-clay-cream" type="button">
+          🔁 再看一遍
+        </button>
       </div>
     </div>
   </main>

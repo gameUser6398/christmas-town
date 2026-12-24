@@ -78,6 +78,7 @@ export function mountDrumTheater({
   let phase = 'intro';
   let inputLocked = true;
   let freePlayReady = false;
+  let freePlayGreeted = false;
   let lastFreeHit = -10;
 
   // 角色与道具动画参数
@@ -131,18 +132,27 @@ export function mountDrumTheater({
     canvas.height = Math.round(height * dpr);
   }
 
-  function spawnSparkles(x, y, count = 12, color = '#ffd166') {
+  function spawnSparkles(x, y, count = 12, color = '#ffd166', opts = {}) {
+    const { mixFestiveInk = false } = opts;
+    const inkPalette = ['#ffd166', '#ffd166', '#ffe599', '#ff4d6d', '#2ec4b6'];
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 35 + Math.random() * 85;
+      const pickedColor = mixFestiveInk
+        ? (Math.random() < 0.34 ? (Math.random() < 0.52 ? '#ff4d6d' : '#2ec4b6') : inkPalette[i % 3])
+        : color;
+      const isInk = mixFestiveInk && (pickedColor === '#ff4d6d' || pickedColor === '#2ec4b6' || Math.random() < 0.35);
       sparkles.push({
         x,
         y,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp - 25,
-        life: 0.65 + Math.random() * 0.45,
-        size: 2.5 + Math.random() * 3.5,
-        color,
+        life: 0.68 + Math.random() * 0.45,
+        maxLife: 1.1,
+        size: isInk ? 3.4 + Math.random() * 3.8 : 2.5 + Math.random() * 3.5,
+        color: pickedColor,
+        isInk,
+        subAngle: Math.random() * Math.PI * 2,
       });
     }
   }
@@ -180,6 +190,7 @@ export function mountDrumTheater({
 
   async function startIntro() {
     freePlayReady = false;
+    freePlayGreeted = false;
     phase = 'intro';
     inputLocked = true;
     finishBarEl.classList.add('hidden');
@@ -311,7 +322,7 @@ export function mountDrumTheater({
       anim.paperPlane = { progress: 0 };
 
       audio.playJingleBellsSolo();
-      spawnSparkles(cx, cy - 10, 24, '#ffd166');
+      spawnSparkles(cx, cy - 10, 26, '#ffd166', { mixFestiveInk: true });
 
       // 暖黄彩灯一盏盏亮起
       for (let i = 1; i <= 9; i++) {
@@ -365,7 +376,10 @@ export function mountDrumTheater({
       if (Math.random() < dt * 7) {
         anim.drumHit = Math.max(anim.drumHit, 0.75);
         anim.cymbalSwing = Math.max(anim.cymbalSwing, 0.55);
-        spawnNote(width * 0.5 + (Math.random() - 0.5) * 90, height * 0.44);
+        const nx = width * 0.5 + (Math.random() - 0.5) * 90;
+        const ny = height * 0.44;
+        spawnNote(nx, ny);
+        spawnSparkles(nx, ny + 18, 4, '#ffd166', { mixFestiveInk: true });
       }
       if (anim.paperPlane) {
         anim.paperPlane.progress = Math.min(1.15, anim.paperPlane.progress + dt * 0.28);
@@ -952,11 +966,29 @@ export function mountDrumTheater({
   function drawSparkles() {
     for (const s of sparkles) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, s.life);
+      const alpha = Math.max(0, Math.min(1, s.life));
+      ctx.globalAlpha = s.isInk ? alpha * 0.88 : alpha;
       ctx.fillStyle = s.color;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
       ctx.fill();
+      if (s.isInk) {
+        // 圆润微透明果冻彩墨高光点与伴生小墨珠
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.arc(s.x - s.size * 0.3, s.y - s.size * 0.3, Math.max(0.9, s.size * 0.26), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(
+          s.x + Math.cos(s.subAngle) * (s.size * 1.45),
+          s.y + Math.sin(s.subAngle) * (s.size * 1.45),
+          s.size * 0.36,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
@@ -1000,7 +1032,17 @@ export function mountDrumTheater({
     if (cymbalHit) { audio.playCrashCymbal(0, 0.1); anim.cymbalSwing = 1; }
     else { audio.playSnare(0, 0.16); anim.drumHit = 1; }
     anim.penguinBounce = 0.7; anim.penguinTilt = cymbalHit ? 0.14 : -0.14;
-    spawnNote(px, py - 20); discoverEgg('drum');
+    spawnSparkles(px, py - 12, 8, '#ffd166', { mixFestiveInk: true });
+    spawnNote(px, py - 20);
+    const firstEgg = discoverEgg('drum');
+    if (firstEgg || !freePlayGreeted) {
+      freePlayGreeted = true;
+      dialogue.toast('嘿嘿，舞台交给你啦，想怎么敲都行！', {
+        speaker: '小企鹅',
+        voice: 'penguin',
+        holdMs: 2800,
+      });
+    }
   });
 
   container.querySelector('#drum-btn-replay')?.addEventListener('click', () => {

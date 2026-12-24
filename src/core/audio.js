@@ -24,6 +24,8 @@ export const MEDIA_ASSETS = {
     get_a_guitar: './assets/audio/get_a_guitar.mp3',
   },
   windowVideo: './assets/video/window_scene.mp4',
+  festRadioTrack: './assets/audio/splatoon_fest.m4a',
+  finaleVideo: './assets/video/splatoon_christmas_finale.mp4',
 };
 
 class AudioEngine {
@@ -932,25 +934,359 @@ class AudioEngine {
     this.playWhoosh(0.11, 1600);
   }
 
-  /** 划开火漆信封的轻脆“啵”+ 纸张展开声 */
-  playEnvelopeOpen() {
+  /** 解开礼盒丝带时的轻柔绸缎摩挲声（内部节流，手感顺滑不吵） */
+  playRibbonSlide() {
+    if (!this._ready()) return;
+    const nowMs = performance.now();
+    if (this._lastRibbonMs && nowMs - this._lastRibbonMs < 130) return;
+    this._lastRibbonMs = nowMs;
+    this.playWhoosh(0.09, 2100);
+  }
+
+  /** 拉开丝带打开平安果礼盒的丝滑轻响 + 晶莹八音盒平安和弦 */
+  playGiftBoxOpen() {
+    this.playWhoosh(0.22, 1650);
     this.playIrisPop();
-    this.playWhoosh(0.28, 1250);
-    this.playMusicBoxNote(659.25, 0.14, 0.55, 0.1);
-    this.playMusicBoxNote(783.99, 0.24, 0.65, 0.11);
-    this.playMusicBoxNote(1046.5, 0.35, 0.9, 0.12);
+    this.playMusicBoxNote(523.25, 0.1, 0.55, 0.09);
+    this.playMusicBoxNote(659.25, 0.19, 0.62, 0.1);
+    this.playMusicBoxNote(783.99, 0.28, 0.72, 0.11);
+    this.playMusicBoxNote(1046.5, 0.39, 0.95, 0.12);
+    this.playSleighBells(0.26, 2);
+  }
+
+  /** 划开火漆信封的轻脆“啵”+ 纸张展开声（保留兼容） */
+  playEnvelopeOpen() {
+    this.playGiftBoxOpen();
+  }
+
+  // =========================================================
+  // 层次二跨界联动音效：无线电派单提示音、果冻彩墨溅屏音、海边祭典短节拍、结算兜底配乐
+  // =========================================================
+
+  /** 熊先生加急派单无线电呼叫提示音（清脆双频对讲机嘀嘀 + 轻微电流质感） */
+  playRadioDispatchBeep() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const beeps = [
+      [1320, 0.0, 0.075],
+      [1760, 0.095, 0.085],
+      [1320, 0.24, 0.07],
+      [1975.53, 0.33, 0.12],
+    ];
+    beeps.forEach(([freq, offset, dur]) => {
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t);
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1800, t);
+      filter.Q.value = 2.4;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.09, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
+    this.playWhoosh(0.14, 2100);
+  }
+
+  /** 果冻感圣诞彩墨“啪啪”溅屏音效 */
+  playInkSplatPop(delaySec = 0) {
+    if (!this._ready()) return;
+    const pops = [0, 0.11, 0.22, 0.34];
+    pops.forEach((p, idx) => {
+      const t = this.ctx.currentTime + delaySec + p;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      const base = 260 + idx * 45;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * 1.9, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.65, t + 0.065);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.25, t + 0.11);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1600, t);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.16, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.14);
+    });
+  }
+
+  /**
+   * 11.60 MHz 神秘海边祭典电台 3.6 秒合成节拍兜底（共振低通咕噜滤波 + 气泡音，音量饱满清晰，播完即停）
+   * @param {{ onClipEnd?: () => void }} opts
+   */
+  playSynthSquidFest(opts = {}) {
+    const durationMs = 3600;
+    if (!this._ready()) {
+      this._addTimer(() => opts.onClipEnd?.(), durationMs);
+      return;
+    }
+    const now = this.ctx.currentTime;
+    // 鲜明欢快的海边祭典主旋律（采用高共振 lowpass 包络保留基频响度，同时呈现鱿鱼咕噜哇音感）
+    const lead = [
+      [587.33, 0.0, 0.17],
+      [659.25, 0.19, 0.16],
+      [783.99, 0.38, 0.23],
+      [880.0, 0.65, 0.17],
+      [783.99, 0.84, 0.17],
+      [1046.5, 1.05, 0.28],
+      [987.77, 1.42, 0.17],
+      [783.99, 1.61, 0.17],
+      [659.25, 1.82, 0.21],
+      [783.99, 2.08, 0.21],
+      [880.0, 2.34, 0.2],
+      [1174.66, 2.58, 0.46],
+    ];
+    lead.forEach(([freq, offset, dur], idx) => {
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const sub = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      const subGain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq * 0.92, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.05, t + dur * 0.42);
+      osc.frequency.exponentialRampToValueAtTime(freq, t + dur);
+
+      sub.type = 'triangle';
+      sub.frequency.setValueAtTime(freq, t);
+
+      // 共振低通哇音包络：既完整保留基频音量，又有浓厚液态“咕噜”滑音感
+      filter.type = 'lowpass';
+      filter.Q.value = 6.2;
+      filter.frequency.setValueAtTime(480 + (idx % 3) * 180, t);
+      filter.frequency.exponentialRampToValueAtTime(3400, t + dur * 0.48);
+      filter.frequency.exponentialRampToValueAtTime(760, t + dur);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.24, t + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.03);
+
+      subGain.gain.setValueAtTime(0.001, t);
+      subGain.gain.linearRampToValueAtTime(0.13, t + 0.01);
+      subGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      sub.connect(subGain);
+      subGain.connect(gain);
+      gain.connect(this.masterGain);
+
+      osc.start(t);
+      sub.start(t);
+      osc.stop(t + dur + 0.04);
+      sub.stop(t + dur + 0.03);
+    });
+
+    // 穿插俏皮的彩墨气泡“咕噜噜”水珠上滑音
+    [0.32, 0.98, 1.76, 2.52, 3.05].forEach((offset, i) => {
+      const t = now + offset;
+      const bub = this.ctx.createOscillator();
+      const bGain = this.ctx.createGain();
+      const f0 = 520 + (i % 3) * 140;
+      bub.type = 'sine';
+      bub.frequency.setValueAtTime(f0, t);
+      bub.frequency.exponentialRampToValueAtTime(f0 * 2.35, t + 0.085);
+      bGain.gain.setValueAtTime(0.001, t);
+      bGain.gain.linearRampToValueAtTime(0.14, t + 0.012);
+      bGain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+      bub.connect(bGain);
+      bGain.connect(this.masterGain);
+      bub.start(t);
+      bub.stop(t + 0.11);
+    });
+
+    // 活泼 Funk 低音与祭典鼓点切分
+    const bass = [
+      [196.0, 0.0],
+      [196.0, 0.38],
+      [220.0, 0.76],
+      [261.63, 1.08],
+      [246.94, 1.46],
+      [196.0, 1.84],
+      [220.0, 2.24],
+      [293.66, 2.58],
+    ];
+    bass.forEach(([freq, offset]) => {
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.22, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+
+    [0.0, 0.54, 1.06, 1.6, 2.14, 2.58].forEach((offset) => this.playKick(offset, 0.22));
+    [0.27, 0.8, 1.34, 1.88, 2.36, 2.86].forEach((offset) => this.playSnare(offset, 0.16));
+    this.playSleighBells(2.56, 3);
+
+    this._addTimer(() => {
+      opts.onClipEnd?.();
+    }, durationMs);
+  }
+
+  /** 擦窗到 50% 时窗外偷看的小章鱼“噗噜”潜墨躲进雪堆的轻巧气泡水珠音 */
+  playOctoStealthDive() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    // 第一声短促惊叹上扬音 “啾！”
+    const chirp = this.ctx.createOscillator();
+    const cGain = this.ctx.createGain();
+    chirp.type = 'sine';
+    chirp.frequency.setValueAtTime(680, now);
+    chirp.frequency.exponentialRampToValueAtTime(1180, now + 0.075);
+    cGain.gain.setValueAtTime(0.001, now);
+    cGain.gain.linearRampToValueAtTime(0.11, now + 0.012);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    chirp.connect(cGain);
+    cGain.connect(this.masterGain);
+    chirp.start(now);
+    chirp.stop(now + 0.1);
+
+    // 紧接着潜入雪下彩墨的柔和“噗噜噜”液态气泡音
+    [0.12, 0.2, 0.28].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      const f0 = 460 - idx * 65;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0 * 1.35, t);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.62, t + 0.055);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.15, t + 0.095);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    });
+  }
+
+  /** 盖章“CLEAR!”重音音效（用于结算兜底动画收尾） */
+  playStampClear() {
+    if (!this._ready()) return;
+    this.playKick(0, 0.28);
+    this.playSnare(0.02, 0.18);
+    this.playXylophone(523.25, 0.08, 0.32, 0.16);
+    this.playXylophone(659.25, 0.16, 0.34, 0.16);
+    this.playXylophone(783.99, 0.24, 0.38, 0.17);
+    this.playXylophone(1046.5, 0.34, 0.55, 0.19);
+    this.playSleighBells(0.32, 3);
   }
 
   /** 预加载真实录音；不播放、不替换成合成曲。 */
   preloadRadioTracks(urls) {
+    if (typeof Audio !== 'function') return;
     for (const url of urls) {
-      if (this.radioAudioCache.has(url)) continue;
+      if (!url || this.radioAudioCache.has(url)) continue;
       const el = new Audio();
       el.src = url;
       el.preload = 'auto';
       this.radioAudioCache.set(url, el);
       el.load();
     }
+  }
+
+  /**
+   * 点击「开启音效并起飞」后按需加载电台音乐资源，并通过回调实时驱动加载进度动画
+   * @param {{ onProgress?: (ratio: number) => void, timeoutMs?: number }} opts
+   */
+  loadGameAudioOnStart(opts = {}) {
+    const { onProgress, timeoutMs = 3400 } = opts;
+    const coreUrls = [
+      MEDIA_ASSETS.radioTracks.love_119,
+      MEDIA_ASSETS.radioTracks.tokyo_miao,
+      MEDIA_ASSETS.radioTracks.zaifeixing,
+      MEDIA_ASSETS.radioTracks.borrowed_cat,
+      MEDIA_ASSETS.radioTracks.montagem_miau,
+    ].filter(Boolean);
+
+    if (typeof Audio !== 'function' || coreUrls.length === 0) {
+      onProgress?.(1);
+      return Promise.resolve();
+    }
+
+    let settledCount = 0;
+    const total = coreUrls.length;
+    onProgress?.(0.08);
+
+    return new Promise((resolve) => {
+      let finished = false;
+      const doneAll = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(guardTimer);
+        onProgress?.(1);
+        resolve();
+      };
+
+      const guardTimer = setTimeout(doneAll, timeoutMs);
+
+      coreUrls.forEach((url) => {
+        let el = this.radioAudioCache.get(url);
+        if (!el) {
+          el = new Audio();
+          el.src = url;
+          el.preload = 'auto';
+          this.radioAudioCache.set(url, el);
+        }
+
+        if (el.readyState >= 2) {
+          settledCount += 1;
+          onProgress?.(Math.min(0.98, 0.08 + (settledCount / total) * 0.9));
+          if (settledCount >= total) doneAll();
+          return;
+        }
+
+        let itemDone = false;
+        const markOne = () => {
+          if (itemDone) return;
+          itemDone = true;
+          el.removeEventListener?.('canplaythrough', markOne);
+          el.removeEventListener?.('loadeddata', markOne);
+          el.removeEventListener?.('error', markOne);
+          settledCount += 1;
+          onProgress?.(Math.min(0.98, 0.08 + (settledCount / total) * 0.9));
+          if (settledCount >= total) doneAll();
+        };
+
+        el.addEventListener?.('canplaythrough', markOne, { once: true });
+        el.addEventListener?.('loadeddata', markOne, { once: true });
+        el.addEventListener?.('error', markOne, { once: true });
+        try {
+          el.load?.();
+        } catch {
+          markOne();
+        }
+      });
+    });
   }
 
   /** 在调频手势中立即调用 play，避免等待 canplay 后丢失播放授权。 */

@@ -1,12 +1,82 @@
 /**
- * 5 号剧场（压轴）：《起雾的圣诞窗 · 窗外风景与贺卡》
- * - 阶段 1：结满冬夜白雾与霜花的木框窗，手指擦拭化开雾气（Pointer Events + destination-out）
- * - 阶段 2：擦开后播放 ./assets/video/window_scene.mp4（playsinline），未放视频时无缝走雪夜冬景动态画布兜底
- * - 阶段 3：窗台滑来火漆封口圣诞信封，向右轻轻划开展开正式圣诞贺卡并解锁 3 号树上的「火漆小贺卡」联动
+ * 5 号剧场（压轴）：《起雾的圣诞窗 · 窗外风景与平安果礼盒》
+ * - 阶段 1：结满冬夜白雾与霜花的木框窗，手指擦拭化开雾气（擦到 50% 窗外偷看的小章鱼潜墨躲起）
+ * - 阶段 2：擦开后播放 ./assets/video/window_scene.mp4（playsinline），未放视频时无缝走雪夜小鹿动态画布兜底
+ * - 阶段 3：小鹿在窗台放下一只系着绸缎丝带的精美礼盒，向右轻轻拉开丝带，打开露出红彤彤的平安果与圣诞祝福卡
  */
 
 import { audio, MEDIA_ASSETS } from '../core/audio.js';
 import { store, THEATER_META } from '../core/storage.js';
+
+export const PEACE_APPLE_SHOWCASE_SVG = `
+  <div class="apple-gift-showcase" aria-hidden="true">
+    <svg class="apple-gift-svg" viewBox="0 0 160 126">
+      <defs>
+        <radialGradient id="appleHaloGrad" cx="50%" cy="46%" r="50%">
+          <stop offset="0%" stop-color="#ffe29a" stop-opacity="0.72" />
+          <stop offset="100%" stop-color="#ffe29a" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="appleBodyGrad" cx="36%" cy="30%" r="68%">
+          <stop offset="0%" stop-color="#ff9e96" />
+          <stop offset="38%" stop-color="#e8484a" />
+          <stop offset="82%" stop-color="#b9252b" />
+          <stop offset="100%" stop-color="#8c191f" />
+        </radialGradient>
+        <linearGradient id="boxNestGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#2f5e46" />
+          <stop offset="100%" stop-color="#1d3d2d" />
+        </linearGradient>
+      </defs>
+
+      <!-- 暖金柔光晕 -->
+      <circle cx="80" cy="56" r="56" fill="url(#appleHaloGrad)" />
+
+      <!-- 敞开的墨绿金边丝绒礼盒底座与褶皱衬纸 -->
+      <ellipse cx="80" cy="108" rx="54" ry="10" fill="rgba(42, 26, 14, 0.18)" />
+      <path d="M 28 84 L 132 84 L 124 108 Q 80 115 36 108 Z" fill="url(#boxNestGrad)" stroke="#e5c274" stroke-width="2.5" />
+      <!-- 礼盒内衬奶油丝绒软垫 -->
+      <path d="M 32 84 Q 48 73 64 81 Q 80 71 96 81 Q 112 73 128 84 Q 80 94 32 84 Z" fill="#fff7e8" stroke="#ead3a8" stroke-width="1.5" />
+      <!-- 盒口垂落的解开丝带尾 -->
+      <path d="M 46 88 Q 34 99 24 105 L 32 110 Q 43 102 54 90 Z" fill="#d94b4f" />
+      <path d="M 114 88 Q 126 99 136 105 L 128 110 Q 117 102 106 90 Z" fill="#d94b4f" />
+
+      <!-- 红润饱满的平安果本体（微凹果窝心形圆润轮廓） -->
+      <path
+        d="M 80 34
+           C 66 26, 44 35, 45 57
+           C 46 77, 62 88, 76 86
+           C 79 85.5, 81 85.5, 84 86
+           C 98 88, 114 77, 115 57
+           C 116 35, 94 26, 80 34 Z"
+        fill="url(#appleBodyGrad)"
+      />
+
+      <!-- 果窝浅阴影 -->
+      <path d="M 71 34 Q 80 40 89 34" fill="none" stroke="rgba(110, 18, 22, 0.45)" stroke-width="2.2" stroke-linecap="round" />
+
+      <!-- 温润果皮窗光高光 -->
+      <ellipse cx="61" cy="48" rx="9.5" ry="15" transform="rotate(-22 61 48)" fill="rgba(255, 255, 255, 0.44)" />
+      <circle cx="55" cy="63" r="3.2" fill="rgba(255, 255, 255, 0.36)" />
+
+      <!-- 木质果蒂 -->
+      <path d="M 80 36 Q 81 23 86 17" fill="none" stroke="#6e472b" stroke-width="3.4" stroke-linecap="round" />
+
+      <!-- 翠绿小果叶 + 金丝叶脉 -->
+      <path d="M 82 25 Q 99 15 106 27 Q 95 35 82 25 Z" fill="#46895c" stroke="#2c5e3d" stroke-width="1.2" />
+      <path d="M 84 25 Q 95 23 103 26" fill="none" stroke="#bfe3b4" stroke-width="1.1" stroke-linecap="round" />
+
+      <!-- 果蒂上系着的迷你香槟金蝴蝶结小吊牌 -->
+      <path d="M 79 27 Q 71 22 69 27 Q 72 32 79 28 Z" fill="#ffd97d" stroke="#c99535" stroke-width="1" />
+      <path d="M 81 27 Q 89 22 91 27 Q 88 32 81 28 Z" fill="#ffd97d" stroke="#c99535" stroke-width="1" />
+      <circle cx="80" cy="27.5" r="2.2" fill="#fff6d6" stroke="#c99535" stroke-width="1" />
+
+      <!-- 点缀星芒 -->
+      <text x="31" y="42" fill="#e5b44c" font-size="13" font-weight="900">✦</text>
+      <text x="122" y="38" fill="#e5b44c" font-size="11" font-weight="900">✦</text>
+      <text x="126" y="68" fill="#f09c67" font-size="9" font-weight="900">✦</text>
+    </svg>
+  </div>
+`;
 
 export function mountWindowTheater({
   container,
@@ -49,38 +119,59 @@ export function mountWindowTheater({
         ❄️ 用手指轻轻擦一擦窗上的雾气（<span id="wipe-pct">0</span>%）
       </div>
 
-      <!-- 阶段 2 浮层：窗外小鹿路过并在窗台放下信封后自然出现 -->
+      <!-- 阶段 2 浮层：窗外小鹿路过并在窗台放下精美丝带礼盒后自然出现 -->
       <div class="window-sill-cta hidden" id="window-sill-cta">
         <button class="btn-clay btn-clay-gold" id="btn-summon-envelope" type="button">
-          🦌 路过的小鹿在窗台放了一封信 · 去拆开
+          🦌 路过的小鹿在窗台放了一只礼盒 · 去解开丝带
         </button>
       </div>
 
-      <!-- 阶段 3：火漆圣诞信封（支持向右划开） -->
+      <!-- 阶段 3：系着绸缎丝带的精美圣诞礼盒（支持向右拉开丝带） -->
       <div class="envelope-stage hidden" id="envelope-stage">
-        <div class="envelope-card" id="envelope-card">
-          <div class="envelope-flap"></div>
-          <div class="envelope-body">
-            <div class="envelope-tag">TO YOU · 2026 CHRISTMAS</div>
+        <div class="giftbox-card" id="envelope-card">
+          <div class="giftbox-bow-crown" aria-hidden="true">
+            <svg class="giftbox-bow-svg" id="giftbox-bow-svg" viewBox="0 0 130 64">
+              <!-- 垂落双飘带 -->
+              <path d="M 58 42 Q 44 54 32 62 L 44 63 Q 56 54 63 44 Z" fill="#b83236" />
+              <path d="M 72 42 Q 86 54 98 62 L 86 63 Q 74 54 67 44 Z" fill="#b83236" />
+              <!-- 左右饱满绸缎蝴蝶结耳 -->
+              <path d="M 63 38 C 42 14, 14 18, 18 38 C 21 51, 46 47, 63 41 Z" fill="#df4d52" stroke="#f7d788" stroke-width="2" />
+              <path d="M 67 38 C 88 14, 116 18, 112 38 C 109 51, 84 47, 67 41 Z" fill="#df4d52" stroke="#f7d788" stroke-width="2" />
+              <!-- 蝴蝶结内折阴影 -->
+              <path d="M 57 38 C 43 28, 29 31, 31 38" fill="none" stroke="rgba(125, 22, 26, 0.45)" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M 73 38 C 87 28, 101 31, 99 38" fill="none" stroke="rgba(125, 22, 26, 0.45)" stroke-width="2.2" stroke-linecap="round" />
+              <!-- 中心丝带结扣 -->
+              <rect x="57" y="31" width="16" height="15" rx="5" fill="#c93b40" stroke="#fbe09c" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="giftbox-lid">
+            <div class="giftbox-v-ribbon"></div>
+          </div>
+          <div class="giftbox-body">
+            <div class="giftbox-body-v-ribbon"></div>
+            <div class="envelope-tag">TO YOU · CHRISTMAS EVE GIFT</div>
             <div class="envelope-seal-track" id="envelope-seal-track">
+              <div class="ribbon-satin-band"></div>
               <div class="seal-track-fill" id="seal-track-fill"></div>
-              <div class="wax-seal-knob" id="wax-seal-knob">🕯️</div>
-              <span class="seal-track-text">轻轻向右划开火漆信封 →</span>
+              <div class="wax-seal-knob" id="wax-seal-knob">🎀</div>
+              <span class="seal-track-text">轻轻向右拉开礼盒丝带 →</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 阶段 4：正式圣诞贺卡 -->
+      <!-- 阶段 4：打开礼盒露出红彤彤的平安果与圣诞祝福卡 -->
       <div class="formal-card-overlay hidden" id="formal-card-overlay">
         <div class="formal-card-paper formal-card-full">
-          <div class="formal-card-seal">✦ 2026 WINTER LETTER ✦</div>
+          <div class="formal-card-seal">✦ 2026 CHRISTMAS EVE GIFT ✦</div>
+          ${PEACE_APPLE_SHOWCASE_SVG}
+          <div class="apple-gift-pill">🍎 冬夜平安果 · 愿你岁岁平安</div>
           <h2 class="formal-card-heading">2026 Merry Christmas.</h2>
           <p class="formal-card-body">
-            这一年辛苦啦，忙里偷闲的圣诞夜，希望你手里有热饮、耳机里有喜欢的歌。<br /><br />
-            祝你接下来的日子轻松自在，想去的地方都能顺利出发，一路都是好天气。
+            这一年辛苦啦。忙里偷闲的圣诞夜，送你一颗藏在雪夜礼盒里的平安果，希望你手里有热饮、耳机里有喜欢的歌。<br /><br />
+            祝你平平安安，接下来的日子轻松自在，想去的地方都能顺利出发，一路都是好天气。
           </p>
-          <div class="formal-card-footer">💌 已收藏至 3 号圣诞树 · 随时可再次翻看</div>
+          <div class="formal-card-footer">🎁 平安果礼盒已收藏至小镇的许愿圣诞树 · 随时可再次打开</div>
           <div class="finish-actions">
             <button class="btn-clay btn-clay-cream" id="win-btn-replay" type="button">再看窗景</button>
             ${
@@ -110,6 +201,7 @@ export function mountWindowTheater({
   const sealTrackEl = container.querySelector('#envelope-seal-track');
   const sealFillEl = container.querySelector('#seal-track-fill');
   const sealKnobEl = container.querySelector('#wax-seal-knob');
+  const bowSvgEl = container.querySelector('#giftbox-bow-svg');
   const cardOverlayEl = container.querySelector('#formal-card-overlay');
 
   let destroyed = false;
@@ -122,12 +214,18 @@ export function mountWindowTheater({
 
   let stage = 'frost'; // frost | view | envelope | card
   let isWiping = false;
+  let wipePointerId = null;
   let lastWipePt = null;
   let envelopeAutoTimer = null;
   let deerProgress = 0.18;
   let deerTime = 0;
   let letterOnSill = false;
   let letterGlowT = 0;
+
+  // 擦雾伏笔彩蛋：0%~50% 窗外雪堆旁偷看的小章鱼，擦到 50% 惊觉“！”并潜墨躲进雪里
+  let octoState = 'peeking'; // peeking | diving | hidden
+  let octoDiveElapsed = 0;
+  const octoSplash = [];
 
   // 网格采样记录擦拭覆盖率（20x32）
   const GRID_X = 20;
@@ -236,8 +334,37 @@ export function mountWindowTheater({
     wipePctEl.textContent = String(displayPct);
     audio.playFrostWipe();
 
+    if (displayPct >= 50 && octoState === 'peeking') {
+      triggerOctoStealthDive();
+    }
+
     if (ratio >= 0.42 && stage === 'frost') {
       completeFrostWipe();
+    }
+  }
+
+  function triggerOctoStealthDive() {
+    if (octoState !== 'peeking') return;
+    octoState = 'diving';
+    octoDiveElapsed = 0;
+    audio.playOctoStealthDive?.();
+
+    const ox = width * 0.66;
+    const oy = height * 0.755;
+    const colors = ['#ff4d6d', '#ffd166', '#2ec4b6', '#fff8eb'];
+    for (let i = 0; i < 8; i++) {
+      const angle = -Math.PI * (0.18 + (i / 7) * 0.64);
+      const sp = 36 + Math.random() * 44;
+      octoSplash.push({
+        x: ox + (Math.random() - 0.5) * 14,
+        y: oy,
+        vx: Math.cos(angle) * sp,
+        vy: Math.sin(angle) * sp - 12,
+        r: 2.6 + Math.random() * 2.4,
+        color: colors[i % colors.length],
+        life: 0.58,
+        maxLife: 0.58,
+      });
     }
   }
 
@@ -295,12 +422,16 @@ export function mountWindowTheater({
     envelopeStageEl.classList.remove('hidden');
     sealFillEl.style.width = '0%';
     sealKnobEl.style.left = '6px';
+    if (bowSvgEl) {
+      bowSvgEl.style.transform = 'scale(1) rotate(0deg)';
+      bowSvgEl.style.opacity = '1';
+    }
   }
 
   function openFormalCard() {
     if (stage === 'card') return;
     stage = 'card';
-    audio.playEnvelopeOpen();
+    audio.playGiftBoxOpen?.();
     envelopeStageEl.classList.add('hidden');
     cardOverlayEl.classList.remove('hidden');
 
@@ -318,6 +449,9 @@ export function mountWindowTheater({
     deerTime = 0;
     letterOnSill = false;
     letterGlowT = 0;
+    octoState = 'peeking';
+    octoDiveElapsed = 0;
+    octoSplash.length = 0;
     clearedCells.fill(0);
     clearedCount = 0;
     wipePctEl.textContent = '0';
@@ -413,6 +547,11 @@ export function mountWindowTheater({
     const deerY = fgHillY + 2 - Math.sin(deerProgress * Math.PI) * 14;
     drawWalkingReindeer(deerX, deerY);
 
+    // 擦雾 0%->50% 期间趴在右下雪坡偷看的圣诞小章鱼（50% 瞬间潜伏溜走）
+    if (octoState !== 'hidden') {
+      drawSneakyOcto(width * 0.66, fgHillY - 3);
+    }
+
     // 飘落大雪
     for (const f of snow) {
       bgCtx.fillStyle = `rgba(255, 253, 247, ${f.alpha})`;
@@ -440,6 +579,146 @@ export function mountWindowTheater({
       bgCtx.fill();
     }
     bgCtx.restore();
+  }
+
+  function drawSneakyOcto(x, y) {
+    const isDiving = octoState === 'diving';
+    const t = octoDiveElapsed;
+    // 0~0.24s 惊觉小跳 + 头顶冒 “！”；0.24~0.85s 潜入彩墨雪坑消失
+    const startledPhase = isDiving ? Math.min(1, t / 0.24) : 0;
+    const submergePhase = isDiving && t > 0.24 ? Math.min(1, (t - 0.24) / 0.56) : 0;
+
+    // 潜墨涟漪圈（浮在雪坡表面，随后柔和没入积雪）
+    if (isDiving && t > 0.18) {
+      const puddleGrow = t < 0.52 ? (t - 0.18) / 0.34 : Math.max(0, 1 - (t - 0.52) / 0.36);
+      if (puddleGrow > 0.01) {
+        bgCtx.save();
+        bgCtx.translate(x, y + 7);
+        bgCtx.fillStyle = `rgba(255, 77, 109, ${(0.82 * puddleGrow).toFixed(2)})`;
+        bgCtx.beginPath();
+        bgCtx.ellipse(0, 0, 22 * puddleGrow, 6.5 * puddleGrow, 0, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.fillStyle = `rgba(255, 255, 255, ${(0.55 * puddleGrow).toFixed(2)})`;
+        bgCtx.beginPath();
+        bgCtx.ellipse(-6 * puddleGrow, -1.5 * puddleGrow, 5.5 * puddleGrow, 1.8 * puddleGrow, -0.2, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.restore();
+      }
+    }
+
+    // 潜入雪堆裁剪区：小章鱼向下钻进雪线以下时平滑隐没
+    bgCtx.save();
+    bgCtx.beginPath();
+    bgCtx.rect(x - 48, y - 75, 96, 82);
+    bgCtx.clip();
+
+    const idleSway = !isDiving ? Math.sin(time * 2.7) * 2.4 : 0;
+    const hopY = isDiving && t <= 0.24 ? -Math.sin(startledPhase * Math.PI) * 10 : 0;
+    const diveY = submergePhase * submergePhase * 46;
+    const scaleX = submergePhase > 0 ? 1 - submergePhase * 0.28 : 1;
+    const scaleY = submergePhase > 0 ? 1 + submergePhase * 0.26 : 1;
+
+    bgCtx.save();
+    bgCtx.translate(x + idleSway, y + hopY + diveY);
+    bgCtx.scale(scaleX, scaleY);
+
+    // 圆滚滚斯普拉遁章鱼形态（莓果圣诞红果冻质感 + 圆耳包突起 + 底部小触手）
+    bgCtx.fillStyle = '#ff4d6d';
+    bgCtx.beginPath();
+    bgCtx.arc(0, -6, 17, Math.PI, 0);
+    bgCtx.lineTo(17, 5);
+    bgCtx.quadraticCurveTo(11, 11, 6, 6);
+    bgCtx.quadraticCurveTo(0, 11, -6, 6);
+    bgCtx.quadraticCurveTo(-11, 11, -17, 5);
+    bgCtx.closePath();
+    bgCtx.fill();
+
+    // 章鱼头顶两侧标志性小圆角突起与果冻高光
+    bgCtx.beginPath();
+    bgCtx.arc(-13, -15, 5.2, 0, Math.PI * 2);
+    bgCtx.arc(13, -15, 5.2, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    bgCtx.beginPath();
+    bgCtx.ellipse(-6.5, -13.5, 4.4, 2.2, -0.45, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    // 标志性八字连框黑眼罩 + 好奇偷看的大眼睛
+    bgCtx.fillStyle = '#1b2436';
+    bgCtx.beginPath();
+    bgCtx.arc(-5.6, -4.5, 5.8, 0, Math.PI * 2);
+    bgCtx.arc(5.6, -4.5, 5.8, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    const blink = !isDiving && Math.sin(time * 2.3) > 0.96;
+    if (!blink) {
+      const eyeR = isDiving ? 4.1 : 3.5;
+      bgCtx.fillStyle = '#fffdf7';
+      bgCtx.beginPath();
+      bgCtx.arc(-5.4, -4.6, eyeR, 0, Math.PI * 2);
+      bgCtx.arc(5.4, -4.6, eyeR, 0, Math.PI * 2);
+      bgCtx.fill();
+      bgCtx.fillStyle = '#1b2436';
+      const lookX = !isDiving ? Math.sin(time * 1.6) * 0.9 : 0;
+      bgCtx.beginPath();
+      bgCtx.arc(-5.2 + lookX, -4.6, isDiving ? 1.5 : 1.8, 0, Math.PI * 2);
+      bgCtx.arc(5.2 + lookX, -4.6, isDiving ? 1.5 : 1.8, 0, Math.PI * 2);
+      bgCtx.fill();
+    }
+
+    // 歪戴的迷你圣诞帽
+    bgCtx.save();
+    bgCtx.translate(2, -20);
+    bgCtx.rotate(0.16);
+    bgCtx.fillStyle = '#d94f4f';
+    bgCtx.beginPath();
+    bgCtx.moveTo(-10, 0);
+    bgCtx.lineTo(1, -15);
+    bgCtx.lineTo(10, 0);
+    bgCtx.closePath();
+    bgCtx.fill();
+    bgCtx.fillStyle = '#fffdf7';
+    bgCtx.beginPath();
+    bgCtx.roundRect(-11.5, -2.5, 23, 4.8, 2.4);
+    bgCtx.fill();
+    bgCtx.beginPath();
+    bgCtx.arc(1, -15.5, 3.4, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.restore();
+
+    // 惊觉瞬间的俏皮感叹号 “!”
+    if (isDiving && t < 0.44) {
+      const bangA = t < 0.3 ? 1 : Math.max(0, 1 - (t - 0.3) / 0.14);
+      bgCtx.save();
+      bgCtx.globalAlpha = bangA;
+      bgCtx.fillStyle = '#ffd166';
+      bgCtx.strokeStyle = '#b33838';
+      bgCtx.lineWidth = 2.6;
+      bgCtx.font = '900 20px system-ui, sans-serif';
+      bgCtx.textAlign = 'center';
+      bgCtx.strokeText('!', 0, -40);
+      bgCtx.fillText('!', 0, -40);
+      bgCtx.restore();
+    }
+
+    bgCtx.restore();
+    bgCtx.restore();
+
+    // 前景遮掩小雪包与飞溅小墨珠
+    bgCtx.fillStyle = '#f3f7fc';
+    bgCtx.beginPath();
+    bgCtx.ellipse(x, y + 9, 25, 5.5, 0, 0, Math.PI * 2);
+    bgCtx.fill();
+
+    for (const p of octoSplash) {
+      bgCtx.save();
+      bgCtx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      bgCtx.fillStyle = p.color;
+      bgCtx.beginPath();
+      bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      bgCtx.fill();
+      bgCtx.restore();
+    }
   }
 
   function drawWalkingReindeer(x, y) {
@@ -704,54 +983,76 @@ export function mountWindowTheater({
     decorCtx.fill();
     decorCtx.restore();
 
-    // 3. 小鹿在窗台放下的火漆圣诞信封（清晰摆在窗台正中，完全不被下方按钮遮挡）
+    // 3. 小鹿在窗台放下的精美丝带圣诞礼盒（摆在窗台正中，散发温暖微光）
     if (letterOnSill && stage === 'view') {
       const lx = width * 0.5;
-      const ly = sillY - 14;
+      const ly = sillY - 17;
       const slide = Math.min(1, letterGlowT * 1.6);
-      const floatY = Math.sin(time * 3.2) * 2.2;
+      const floatY = Math.sin(time * 3.2) * 2.0;
       const ey = ly + (1 - slide) * 22 + floatY;
       decorCtx.save();
       decorCtx.translate(lx, ey);
-      decorCtx.rotate(-0.04);
+      decorCtx.rotate(-0.02);
 
       const pulse = 0.55 + 0.45 * Math.sin(time * 4);
-      const halo = decorCtx.createRadialGradient(0, 0, 6, 0, 0, 46);
-      halo.addColorStop(0, `rgba(255, 224, 136, ${(0.68 * pulse).toFixed(2)})`);
+      const halo = decorCtx.createRadialGradient(0, 0, 6, 0, 0, 48);
+      halo.addColorStop(0, `rgba(255, 224, 136, ${(0.72 * pulse).toFixed(2)})`);
       halo.addColorStop(1, 'rgba(255, 224, 136, 0)');
       decorCtx.fillStyle = halo;
       decorCtx.beginPath();
-      decorCtx.arc(0, 0, 46, 0, Math.PI * 2);
+      decorCtx.arc(0, 0, 48, 0, Math.PI * 2);
       decorCtx.fill();
 
-      // 投影
-      decorCtx.fillStyle = 'rgba(30, 18, 10, 0.34)';
+      // 窗台木面投影
+      decorCtx.fillStyle = 'rgba(30, 18, 10, 0.36)';
       decorCtx.beginPath();
-      decorCtx.ellipse(0, 17, 29, 5.5, 0, 0, Math.PI * 2);
+      decorCtx.ellipse(0, 19, 28, 5.5, 0, 0, Math.PI * 2);
       decorCtx.fill();
 
-      // 信封本体
-      decorCtx.fillStyle = '#fdf5e6';
-      decorCtx.strokeStyle = '#d4b27d';
+      // 礼盒盒身（暖奶油拼松林绿金边精装盒）
+      decorCtx.fillStyle = '#fbf2e0';
+      decorCtx.strokeStyle = '#d5b070';
       decorCtx.lineWidth = 2;
       decorCtx.beginPath();
-      decorCtx.roundRect(-29, -17, 58, 34, 6);
+      decorCtx.roundRect(-23, -8, 46, 26, 5);
       decorCtx.fill();
-      decorCtx.stroke();
-      decorCtx.beginPath();
-      decorCtx.moveTo(-27, -15);
-      decorCtx.lineTo(0, 3);
-      decorCtx.lineTo(27, -15);
       decorCtx.stroke();
 
-      // 红火漆印章
-      decorCtx.fillStyle = '#c83e3e';
+      // 竖向与横向红金绸缎丝带
+      decorCtx.fillStyle = '#d64549';
+      decorCtx.fillRect(-5, -8, 10, 26);
+      decorCtx.fillRect(-23, 2, 46, 7);
+      decorCtx.strokeStyle = '#f8dc94';
+      decorCtx.lineWidth = 1;
+      decorCtx.strokeRect(-5, -8, 10, 26);
+
+      // 墨绿金边盒盖
+      decorCtx.fillStyle = '#28543e';
+      decorCtx.strokeStyle = '#e5c274';
+      decorCtx.lineWidth = 1.8;
       decorCtx.beginPath();
-      decorCtx.arc(0, 2, 5.6, 0, Math.PI * 2);
+      decorCtx.roundRect(-26, -15, 52, 10, 4);
       decorCtx.fill();
-      decorCtx.fillStyle = '#ffe599';
+      decorCtx.stroke();
+      decorCtx.fillStyle = '#df4d52';
+      decorCtx.fillRect(-5.5, -15, 11, 10);
+
+      // 盒顶饱满双耳丝带蝴蝶结
+      decorCtx.fillStyle = '#e34f54';
+      decorCtx.strokeStyle = '#fbe09c';
+      decorCtx.lineWidth = 1.3;
       decorCtx.beginPath();
-      decorCtx.arc(0, 2, 2.2, 0, Math.PI * 2);
+      decorCtx.ellipse(-9, -19, 8.5, 4.8, -0.28, 0, Math.PI * 2);
+      decorCtx.fill();
+      decorCtx.stroke();
+      decorCtx.beginPath();
+      decorCtx.ellipse(9, -19, 8.5, 4.8, 0.28, 0, Math.PI * 2);
+      decorCtx.fill();
+      decorCtx.stroke();
+
+      decorCtx.fillStyle = '#ffd97d';
+      decorCtx.beginPath();
+      decorCtx.arc(0, -17.5, 3.4, 0, Math.PI * 2);
       decorCtx.fill();
       decorCtx.restore();
     }
@@ -773,6 +1074,23 @@ export function mountWindowTheater({
     }
     if (letterOnSill) letterGlowT += dt;
 
+    // 擦雾到 50% 后小章鱼潜墨退场计时
+    if (octoState === 'diving') {
+      octoDiveElapsed += dt;
+      for (let i = octoSplash.length - 1; i >= 0; i--) {
+        const p = octoSplash[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 150 * dt;
+        p.life -= dt;
+        if (p.life <= 0) octoSplash.splice(i, 1);
+      }
+      if (octoDiveElapsed >= 0.9) {
+        octoState = 'hidden';
+        octoSplash.length = 0;
+      }
+    }
+
     for (const f of snow) {
       f.y += f.vy * dt;
       f.x += Math.sin(time * 0.9 + f.phase) * f.drift * dt;
@@ -789,9 +1107,10 @@ export function mountWindowTheater({
 
   // 擦拭事件
   frostCanvas.addEventListener('pointerdown', (e) => {
-    if (stage !== 'frost') return;
+    if (stage !== 'frost' || e.isPrimary === false) return;
     audio.unlock();
     isWiping = true;
+    wipePointerId = e.pointerId ?? null;
     frostCanvas.setPointerCapture?.(e.pointerId);
     const rect = frostCanvas.getBoundingClientRect();
     const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -801,6 +1120,7 @@ export function mountWindowTheater({
 
   frostCanvas.addEventListener('pointermove', (e) => {
     if (!isWiping || stage !== 'frost') return;
+    if (wipePointerId !== null && e.pointerId !== undefined && e.pointerId !== wipePointerId) return;
     const rect = frostCanvas.getBoundingClientRect();
     const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     if (lastWipePt) {
@@ -817,8 +1137,10 @@ export function mountWindowTheater({
     lastWipePt = pt;
   });
 
-  const endWipe = () => {
+  const endWipe = (e) => {
+    if (wipePointerId !== null && e?.pointerId !== undefined && e.pointerId !== wipePointerId) return;
     isWiping = false;
+    wipePointerId = null;
     lastWipePt = null;
   };
   frostCanvas.addEventListener('pointerup', endWipe);
@@ -826,6 +1148,7 @@ export function mountWindowTheater({
 
   // 划开火漆信封手势（支持向右滑动，也兼容轻点直开）
   let isSwipingSeal = false;
+  let sealPointerId = null;
   let sealSwipeRatio = 0;
 
   function updateSealSwipe(clientX) {
@@ -835,37 +1158,74 @@ export function mountWindowTheater({
     sealSwipeRatio = dx / maxTravel;
     sealKnobEl.style.left = `${6 + dx}px`;
     sealFillEl.style.width = `${Math.round(sealSwipeRatio * 100)}%`;
+    if (sealSwipeRatio > 0.05) {
+      audio.playRibbonSlide?.();
+    }
+    if (bowSvgEl) {
+      // 随着丝带向右拉动，盒顶蝴蝶结同步舒展松开
+      const stretchX = 1 + sealSwipeRatio * 0.28;
+      const shrinkY = Math.max(0.45, 1 - sealSwipeRatio * 0.42);
+      bowSvgEl.style.transform = `scale(${stretchX.toFixed(2)}, ${shrinkY.toFixed(2)}) rotate(${(sealSwipeRatio * 8).toFixed(1)}deg)`;
+      bowSvgEl.style.opacity = String((1 - sealSwipeRatio * 0.45).toFixed(2));
+    }
 
-    if (sealSwipeRatio >= 0.78) {
+    if (sealSwipeRatio >= 0.76) {
       isSwipingSeal = false;
       openFormalCard();
     }
   }
 
   sealTrackEl.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary === false) return;
     e.preventDefault();
     audio.unlock();
     isSwipingSeal = true;
+    sealPointerId = e.pointerId ?? null;
     sealTrackEl.setPointerCapture?.(e.pointerId);
     updateSealSwipe(e.clientX);
   });
 
   sealTrackEl.addEventListener('pointermove', (e) => {
     if (!isSwipingSeal) return;
+    if (sealPointerId !== null && e.pointerId !== undefined && e.pointerId !== sealPointerId) return;
     updateSealSwipe(e.clientX);
   });
 
-  const endSealSwipe = () => {
+  const endSealSwipe = (e) => {
     if (!isSwipingSeal) return;
+    if (sealPointerId !== null && e?.pointerId !== undefined && e.pointerId !== sealPointerId) return;
     isSwipingSeal = false;
-    if (sealSwipeRatio < 0.78) {
+    sealPointerId = null;
+    if (sealSwipeRatio < 0.76) {
       sealKnobEl.style.left = '6px';
       sealFillEl.style.width = '0%';
       sealSwipeRatio = 0;
+      if (bowSvgEl) {
+        bowSvgEl.style.transform = 'scale(1) rotate(0deg)';
+        bowSvgEl.style.opacity = '1';
+      }
     }
   };
   sealTrackEl.addEventListener('pointerup', endSealSwipe);
   sealTrackEl.addEventListener('pointercancel', endSealSwipe);
+
+  const onWindowBlur = () => {
+    isWiping = false;
+    wipePointerId = null;
+    lastWipePt = null;
+    if (isSwipingSeal) {
+      isSwipingSeal = false;
+      sealPointerId = null;
+      sealKnobEl.style.left = '6px';
+      sealFillEl.style.width = '0%';
+      sealSwipeRatio = 0;
+      if (bowSvgEl) {
+        bowSvgEl.style.transform = 'scale(1) rotate(0deg)';
+        bowSvgEl.style.opacity = '1';
+      }
+    }
+  };
+  window.addEventListener('blur', onWindowBlur);
 
   // 直接轻点窗台上的火漆信封也可以拆开
   container.querySelector('#window-stage')?.addEventListener('pointerdown', (e) => {
@@ -915,6 +1275,7 @@ export function mountWindowTheater({
     if (envelopeAutoTimer) clearTimeout(envelopeAutoTimer);
     if (rafId) cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
+    window.removeEventListener('blur', onWindowBlur);
     videoEl.pause();
     container.innerHTML = '';
   };

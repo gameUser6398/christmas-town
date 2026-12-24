@@ -65,6 +65,13 @@ const STATIONS = {
       },
     ],
   },
+  fest: {
+    freq: 11.6,
+    maxPlayMs: 4800,
+    label: '神秘海边电台',
+    url: MEDIA_ASSETS.festRadioTrack || './assets/audio/splatoon_fest.m4a',
+    line: '咕噜噜……这是哪个海边热闹小镇的祭典广播呀？听不懂但是好带感！……不行不行，我要睡觉！',
+  },
   target: {
     freq: 12.25,
   },
@@ -109,12 +116,13 @@ export function mountRadioTheater({
           <div class="radio-station-labels">
             <span class="station-mark" style="left: ${freqToPercent(9.8).toFixed(1)}%">9.80</span>
             <span class="station-mark" style="left: ${freqToPercent(10.9).toFixed(1)}%">10.90</span>
+            <span class="station-mark secret" style="left: ${freqToPercent(11.6).toFixed(1)}%" aria-label="神秘频段">✦ 11.60</span>
             <span class="station-mark target" style="left: ${freqToPercent(12.25).toFixed(1)}%">★ 12.25</span>
           </div>
           <div class="radio-needle" id="radio-needle"></div>
         </div>
 
-        <p class="radio-tip" id="radio-tip">按住调频条左右拖动，帮小猫调到 12.25 MHz<br />（往回调还能续听歌曲哦）</p>
+        <p class="radio-tip" id="radio-tip">按住调频条左右滑动，帮困困小猫找到 12.25 MHz 吧</p>
         <button class="btn-clay btn-clay-gold radio-knock-btn hidden" id="btn-knock-radio" type="button">
           📻 拍拍收音机顶修好信号（0 / 2）
         </button>
@@ -178,15 +186,34 @@ export function mountRadioTheater({
   let currentTrack = null;
   let playbackVersion = 0;
   let playbackStatus = 'idle';
+  let festRecordingReady = false;
+
+  // 若 assets/audio/splatoon_fest.m4a 存在则自动启用真实录音片段，否则零延迟走合成祭典节拍兜底
+  if (typeof Audio === 'function' && STATIONS.fest.url) {
+    try {
+      const probe = new Audio();
+      probe.preload = 'metadata';
+      probe.addEventListener('loadedmetadata', () => {
+        festRecordingReady = true;
+      }, { once: true });
+      probe.addEventListener('error', () => {
+        festRecordingReady = false;
+      }, { once: true });
+      probe.src = STATIONS.fest.url;
+    } catch {
+      festRecordingReady = false;
+    }
+  }
 
   const state = {
-    catMode: 'sleepy', // sleepy | groove | shocked | adventure | miau | needKnock | asleep
+    catMode: 'sleepy', // sleepy | groove | shocked | adventure | miau | fest | needKnock | asleep
     signalBad: true,
     radioShake: 0,
     ledColor: 'red',
     roomDim: 0,
     locked: false,
     petTime: 0,
+    pawFlick: 0,
   };
 
   const windowSnow = Array.from({ length: 26 }, () => ({
@@ -237,6 +264,34 @@ export function mountRadioTheater({
     return chosen;
   }
 
+  /**
+   * 热闹频道播完短片段后，小猫怕越听越精神，主动伸爪把旋钮轻轻拨开（不再显示生硬的“片段结束”）
+   */
+  function nudgeDialByKitten(stationKey) {
+    playbackStatus = 'stopped';
+    audio.stopRadioStatic();
+    state.pawFlick = 1;
+    state.catMode = 'sleepy';
+    state.ledColor = 'red';
+    activeStation = null;
+
+    if (!isDragging) {
+      const targetFreq = STATIONS[stationKey]?.freq || currentFreq;
+      // 拨开 0.18 MHz：既明显离开当前频道触发区，又保留顺手往回轻拨即可重听的手感
+      currentFreq = Math.max(MIN_FREQ, +(targetFreq - 0.18).toFixed(2));
+    }
+    updateDialUI();
+    audio.playTap?.();
+
+    if (stationKey === 'pop') {
+      signalTextEl.textContent = '小猫怕越听越精神，伸爪把旋钮拨走啦';
+    } else if (stationKey === 'fest') {
+      signalTextEl.textContent = '海边祭典太带感，小猫赶紧把旋钮拨走啦';
+    } else {
+      signalTextEl.textContent = '太热闹睡不着，小猫伸爪把旋钮拨走啦';
+    }
+  }
+
   function playStationTrack(track, stationKey) {
     currentTrack = track;
     playbackStatus = 'loading';
@@ -248,7 +303,7 @@ export function mountRadioTheater({
       recordingOnly: track.id === 'borrowed_cat',
       onWaiting: () => {
         if (isCurrent()) playbackStatus = 'loading';
-        if (isCurrent()) signalTextEl.textContent = `${STATIONS[stationKey].freq.toFixed(2)} · 正在加载 ${track.label}…`;
+        if (isCurrent()) signalTextEl.textContent = `${STATIONS[stationKey].freq.toFixed(2)} · 调准信号中…`;
       },
       onPlaying: () => {
         if (!isCurrent()) return;
@@ -259,21 +314,17 @@ export function mountRadioTheater({
       onError: () => {
         if (!isCurrent()) return;
         playbackStatus = 'error';
-        signalTextEl.textContent = `${track.label} 暂未播放，点下方重试`;
+        signalTextEl.textContent = `${track.label} 信号微弱，点下方再试一次`;
         retryBtnEl.classList.remove('hidden');
       },
       onEnded: () => {
         if (!isCurrent()) return;
         if (stationKey === 'pop') popTrack = null;
-        playbackStatus = 'stopped';
-        audio.stopRadioStatic();
-        signalTextEl.textContent = '这一首听完啦，调走再回来听别的吧';
+        nudgeDialByKitten(stationKey);
       },
       onClipEnd: () => {
         if (!isCurrent()) return;
-        playbackStatus = 'stopped';
-        audio.stopRadioStatic();
-        signalTextEl.textContent = '片段结束，调走再回来还能续听哦';
+        nudgeDialByKitten(stationKey);
       },
     });
   }
@@ -321,6 +372,35 @@ export function mountRadioTheater({
 
       playStationTrack(track, stationKey);
       dialogue.toast(track.line, { speaker: '困困小猫', voice: 'cat', holdMs: 3400 });
+      return;
+    }
+
+    if (stationKey === 'fest') {
+      audio.setRadioStaticLevel(0.005);
+      state.ledColor = 'warm';
+      state.catMode = 'fest';
+      signalTextEl.textContent = `11.60 · ♪ ${STATIONS.fest.label}`;
+      updateDialUI();
+
+      const version = playbackVersion;
+      const isCurrent = () => !destroyed && activeStation === 'fest' && playbackVersion === version;
+
+      if (festRecordingReady) {
+        playStationTrack(
+          { id: 'splatoon_fest', maxPlayMs: STATIONS.fest.maxPlayMs, label: STATIONS.fest.label, url: STATIONS.fest.url },
+          'fest'
+        );
+      } else {
+        playbackStatus = 'playing';
+        audio.playSynthSquidFest?.({
+          onClipEnd: () => {
+            if (!isCurrent()) return;
+            nudgeDialByKitten('fest');
+          },
+        });
+      }
+
+      dialogue.toast(STATIONS.fest.line, { speaker: '困困小猫', voice: 'cat', holdMs: 3600 });
       return;
     }
 
@@ -422,10 +502,15 @@ export function mountRadioTheater({
     let nextFreq = percentToFreq(pct);
 
     if (shouldSnap) {
-      const candidates = [STATIONS.pop.freq, STATIONS.hype.freq, STATIONS.target.freq];
-      for (const f of candidates) {
-        if (Math.abs(nextFreq - f) <= 0.24) {
-          nextFreq = f;
+      const candidates = [
+        { freq: STATIONS.pop.freq, radius: 0.24 },
+        { freq: STATIONS.hype.freq, radius: 0.24 },
+        { freq: STATIONS.fest.freq, radius: 0.21 },
+        { freq: STATIONS.target.freq, radius: 0.24 },
+      ];
+      for (const item of candidates) {
+        if (Math.abs(nextFreq - item.freq) <= item.radius) {
+          nextFreq = item.freq;
           break;
         }
       }
@@ -438,6 +523,8 @@ export function mountRadioTheater({
       triggerStation('pop');
     } else if (Math.abs(currentFreq - STATIONS.hype.freq) <= 0.14) {
       triggerStation('hype');
+    } else if (Math.abs(currentFreq - STATIONS.fest.freq) <= 0.16) {
+      triggerStation('fest');
     } else if (Math.abs(currentFreq - STATIONS.target.freq) <= 0.14) {
       triggerStation('target');
     } else if (activeStation !== null) {
@@ -475,13 +562,14 @@ export function mountRadioTheater({
     state.roomDim = 0;
     state.locked = false;
     state.petTime = 0;
+    state.pawFlick = 0;
     zzzList.length = 0;
 
     finishBarEl.classList.add('hidden');
     knockBtnEl.classList.add('hidden');
     panelEl.classList.remove('hidden');
     signalTextEl.textContent = '滋滋调频中…';
-    tipEl.innerHTML = '按住调频条左右拖动，帮小猫调到 12.25 MHz<br />（往回调还能续听歌曲哦）';
+    tipEl.innerHTML = '按住调频条左右滑动，帮困困小猫找到 12.25 MHz 吧';
     updateDialUI();
 
     dialogue.toast('呜咪…手太短够不准旋钮，帮我调到 12.25 MHz 听平安夜吧…', {
@@ -493,6 +581,7 @@ export function mountRadioTheater({
 
   function update(dt) {
     state.petTime = Math.max(0, state.petTime - dt);
+    state.pawFlick = Math.max(0, state.pawFlick - dt * 1.9);
     time += dt;
     state.radioShake = Math.max(0, state.radioShake - dt * 3.5);
     const targetDim = state.catMode === 'asleep' ? 1 : 0;
@@ -536,15 +625,24 @@ export function mountRadioTheater({
     }
 
     if (
-      (state.catMode === 'groove' || state.catMode === 'miau' || state.catMode === 'adventure') &&
-      Math.random() < dt * 3.5
+      (state.catMode === 'groove' || state.catMode === 'miau' || state.catMode === 'adventure' || state.catMode === 'fest') &&
+      Math.random() < dt * (state.catMode === 'fest' ? 4.8 : 3.5)
     ) {
-      const glyph = state.catMode === 'miau' ? '🐾' : state.catMode === 'adventure' ? '✦' : '♪';
+      const glyph =
+        state.catMode === 'miau'
+          ? '🐾'
+          : state.catMode === 'adventure'
+          ? '✦'
+          : state.catMode === 'fest'
+          ? (Math.random() < 0.5 ? '♪' : '✦')
+          : '♪';
+      const festColors = ['#ffd166', '#ff4d6d', '#2ec4b6'];
       notes.push({
-        x: radioRect.x + radioRect.w * 0.5 + (Math.random() - 0.5) * 32,
+        x: radioRect.x + radioRect.w * 0.5 + (Math.random() - 0.5) * 34,
         y: radioRect.y - 10,
         vy: -34 - Math.random() * 18,
         glyph,
+        color: state.catMode === 'fest' ? festColors[Math.floor(Math.random() * festColors.length)] : '#ffe599',
         life: 1.3,
         maxLife: 1.3,
       });
@@ -724,7 +822,7 @@ export function mountRadioTheater({
     ctx.textAlign = 'center';
     for (const n of notes) {
       ctx.globalAlpha = Math.max(0, n.life / n.maxLife);
-      ctx.fillStyle = '#ffe599';
+      ctx.fillStyle = n.color || '#ffe599';
       ctx.fillText(n.glyph, n.x, n.y);
     }
     ctx.restore();
@@ -757,6 +855,8 @@ export function mountRadioTheater({
     const sway =
       state.catMode === 'groove'
         ? Math.sin(time * 9) * 0.07
+        : state.catMode === 'fest'
+        ? Math.sin(time * 13.5) * 0.085
         : state.catMode === 'miau'
         ? Math.sin(time * 16) * 0.09
         : 0;
@@ -796,8 +896,17 @@ export function mountRadioTheater({
     furGrad.addColorStop(0.55, '#f3e7d1');
     furGrad.addColorStop(1, '#d8c3a3');
 
-    // 圆润小猫耳 + 软粉耳窝
-    const earTwitch = state.petTime > 0 ? Math.sin(state.petTime * 20) * state.petTime * 4 : state.catMode === 'miau' ? Math.sin(time * 24) * 4 : state.catMode === 'shocked' ? -4 : 0;
+    // 圆润小猫耳 + 软粉耳窝（11.60 MHz 海边祭典时耳朵竖起跟着节拍微抖）
+    const earTwitch =
+      state.petTime > 0
+        ? Math.sin(state.petTime * 20) * state.petTime * 4
+        : state.catMode === 'fest'
+        ? -3.5 + Math.sin(time * 18) * 2.8
+        : state.catMode === 'miau'
+        ? Math.sin(time * 24) * 4
+        : state.catMode === 'shocked'
+        ? -4
+        : 0;
     ctx.fillStyle = '#d6b48d';
     ctx.beginPath();
     ctx.moveTo(-30, -14);
@@ -860,6 +969,21 @@ export function mountRadioTheater({
       ctx.arc(-12, -9, 2.4, 0, Math.PI * 2);
       ctx.arc(16, -9, 2.4, 0, Math.PI * 2);
       ctx.fill();
+    } else if (state.catMode === 'fest') {
+      ctx.beginPath();
+      ctx.ellipse(-14, -6, 5.6, 7.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, -6, 5.6, 7.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-12.5, -8.2, 2.2, 0, Math.PI * 2);
+      ctx.arc(15.5, -8.2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(-15.8, -4.2, 1.1, 0, Math.PI * 2);
+      ctx.arc(12.2, -4.2, 1.1, 0, Math.PI * 2);
+      ctx.fill();
     } else if (state.catMode === 'adventure') {
       ctx.fillStyle = '#ffd166';
       ctx.font = '900 15px system-ui';
@@ -915,20 +1039,25 @@ export function mountRadioTheater({
       ctx.stroke();
     }
 
-    // 伸向右侧收音机的奶油小爪子
+    // 伸向右侧收音机的奶油小爪子（拨走热闹电台时向前猛伸拨一下旋钮）
     if (state.catMode !== 'asleep') {
+      const flick = Math.sin(state.pawFlick * Math.PI);
       const pawWave =
         state.catMode === 'adventure' ? Math.sin(time * 14) * 6 : Math.sin(time * 4.2) * 7;
       ctx.save();
-      ctx.translate(34, 14 + pawWave * 0.45);
-      ctx.rotate(state.catMode === 'adventure' ? -0.95 : -0.22 + pawWave * 0.03);
+      ctx.translate(34 + flick * 22, 14 + pawWave * 0.45 - flick * 6);
+      ctx.rotate(
+        state.catMode === 'adventure'
+          ? -0.95
+          : -0.22 + pawWave * 0.03 + Math.sin(state.pawFlick * Math.PI * 3) * 0.28 * state.pawFlick
+      );
       ctx.fillStyle = furGrad;
       ctx.beginPath();
-      ctx.roundRect(-4, -8, 36, 15, 8);
+      ctx.roundRect(-4, -8, 36 + flick * 10, 15, 8);
       ctx.fill();
       ctx.fillStyle = '#e7b7ad';
       ctx.beginPath();
-      ctx.arc(26, 0, 3.6, 0, Math.PI * 2);
+      ctx.arc(26 + flick * 10, 0, 3.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1137,12 +1266,25 @@ export function mountRadioTheater({
     if (e.type !== 'pointercancel' && Math.abs(e.clientX - dragStartX) > 3) applyFreqFromPointer(e.clientX, true);
     dragPointerId = null;
     // 触屏在松手时取得播放授权：拖动中未成功起播的录音在此直接重试。
-    if (e.type === 'pointerup' && currentTrack && ['loading', 'error'].includes(playbackStatus) && (activeStation === 'pop' || activeStation === 'hype')) {
+    if (
+      e.type === 'pointerup' &&
+      currentTrack &&
+      ['loading', 'error'].includes(playbackStatus) &&
+      (activeStation === 'pop' || activeStation === 'hype' || (activeStation === 'fest' && festRecordingReady))
+    ) {
       playStationTrack(currentTrack, activeStation);
     }
   };
   dialTrackEl.addEventListener('pointerup', endDrag);
   dialTrackEl.addEventListener('pointercancel', endDrag);
+
+  const onWindowBlur = () => {
+    if (isDragging) {
+      isDragging = false;
+      dragPointerId = null;
+    }
+  };
+  window.addEventListener('blur', onWindowBlur);
 
   canvas.addEventListener('pointerdown', (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -1211,6 +1353,7 @@ export function mountRadioTheater({
     clearStationTimer();
     if (rafId) cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
+    window.removeEventListener('blur', onWindowBlur);
     audio.stopAllMusic();
     container.innerHTML = '';
   };
