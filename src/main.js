@@ -58,6 +58,7 @@ const dom = {
   btnLaterFinaleVideo: document.getElementById('btn-later-finale-video'),
 
   finaleVideoOverlay: document.getElementById('finale-video-overlay'),
+  finaleVideoTag: document.getElementById('finale-video-tag'),
   finaleVideoPlayer: document.getElementById('finale-video-player'),
   finaleFallbackCanvas: document.getElementById('finale-fallback-canvas'),
   finaleVideoEndbar: document.getElementById('finale-video-endbar'),
@@ -72,7 +73,8 @@ let unmountTheater = null;
 let pendingQueue = [];
 let activeFallbackShow = null;
 let dispatchCardTimer = null;
-let videoFallbackTimer = null;
+const FINALE_START_TIMEOUT_MS = 12000;
+let cleanupFinalePlayback = null;
 let finaleFlowBusy = false;
 
 // 同步静音状态（首屏打开网页时不提前加载音视频资源，避免首屏等待）
@@ -91,7 +93,7 @@ const townScene = new TownScene({
     const wasFinaleShown = Boolean(store.getState().grandFinaleShown);
     store.markGrandFinaleShown();
     updateProgressUI();
-    runBearBossDispatchSequence({ isReplayBanner: wasFinaleShown && Boolean(store.getState().finaleVideoWatched) });
+    return runBearBossDispatchSequence({ isReplayBanner: wasFinaleShown && Boolean(store.getState().finaleVideoWatched) });
   },
 });
 
@@ -124,7 +126,7 @@ async function runBearBossDispatchSequence({ isReplayBanner = false } = {}) {
       [
         '呼～刚刚还感叹今晚飞得顺顺利利呢！（右上角 ⚙️ 设置里已经记下了小镇的 5 个隐藏小秘密哦～）',
         '嘀嘀——咦？机舱无线电突然响了，收到一份神秘的「熊先生商会 · 圣诞加急派单」！',
-        '原来还有一群小章鱼正等着空运来小镇喷涂圣诞彩墨呢，快点击派单接收空投吧！',
+        '原来是小鱿鱼和章章带着圣诞彩墨来啦！快点开派单接收空投，记得保密哦～',
       ],
       { speaker: '柴犬机长', voice: 'shiba', speed: 38 }
     );
@@ -161,8 +163,7 @@ function closeDispatchOverlay({ showLaterToast = false } = {}) {
 }
 
 function stopFinaleMedia() {
-  clearTimeout(videoFallbackTimer);
-  videoFallbackTimer = null;
+  cleanupFinalePlayback?.();
   if (activeFallbackShow) {
     activeFallbackShow.stop();
     activeFallbackShow = null;
@@ -177,8 +178,7 @@ function stopFinaleMedia() {
 }
 
 function startFallbackFinaleShow() {
-  clearTimeout(videoFallbackTimer);
-  videoFallbackTimer = null;
+  dom.finaleVideoTag.textContent = '✦ 彩墨小剧场 ✦';
   if (activeFallbackShow) {
     activeFallbackShow.restart();
     return;
@@ -214,7 +214,7 @@ function openFinaleVideoPlayer() {
   }
 
   const deferredSrc = videoEl.getAttribute?.('data-src');
-  if (deferredSrc && !videoEl.getAttribute?.('src')) {
+  if (deferredSrc && (!videoEl.getAttribute?.('src') || videoEl.error)) {
     videoEl.setAttribute?.('src', deferredSrc);
   }
 
@@ -227,41 +227,41 @@ function openFinaleVideoPlayer() {
     // metadata 尚未就绪时忽略
   }
 
-  let switchedToFallback = false;
-  const fallbackOnce = () => {
-    if (switchedToFallback || dom.finaleVideoOverlay?.classList.contains('hidden')) return;
-    switchedToFallback = true;
-    try {
-      videoEl.pause?.();
-    } catch {
-      // ignore
-    }
+  dom.finaleVideoTag.textContent = '✦ 正在加载圣诞短片…';
+  const onPlaying = () => {
+    clearTimeout(startTimer);
+    dom.finaleVideoTag.textContent = '✦ 嘘，别让他们发现！ ✦';
+  };
+  const fallback = () => {
+    stopFinaleMedia();
     startFallbackFinaleShow();
   };
+  const startTimer = setTimeout(fallback, FINALE_START_TIMEOUT_MS);
+  const cleanup = () => {
+    clearTimeout(startTimer);
+    videoEl.removeEventListener('playing', onPlaying);
+    videoEl.removeEventListener('error', fallback);
+    cleanupFinalePlayback = null;
+  };
+  cleanupFinalePlayback = cleanup;
+  videoEl.addEventListener('playing', onPlaying);
+  videoEl.addEventListener('error', fallback);
 
-  const onReady = () => {
-    clearTimeout(videoFallbackTimer);
-    videoFallbackTimer = null;
+  const onPlayRejected = (error) => {
+    // 关闭或重播后，上一轮的播放请求仍可能异步失败。
+    if (cleanupFinalePlayback !== cleanup) return;
+    if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') {
+      clearTimeout(startTimer);
+      dom.finaleVideoTag.textContent = '请点画面中的播放键继续';
+      return;
+    }
+    fallback();
   };
 
-  videoEl.addEventListener('loadeddata', onReady, { once: true });
-  videoEl.addEventListener('playing', onReady, { once: true });
-  videoEl.addEventListener('error', fallbackOnce, { once: true });
-
-  // 若本地尚未放入 splatoon_christmas_finale.mp4 或弱网阻塞，0.9 秒内无缝切入动态彩墨剧场兜底
-  videoFallbackTimer = setTimeout(() => {
-    if (!videoEl.videoWidth && videoEl.readyState < 2) {
-      fallbackOnce();
-    }
-  }, 900);
-
   try {
-    const playPromise = videoEl.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => fallbackOnce());
-    }
-  } catch {
-    fallbackOnce();
+    videoEl.play()?.catch(onPlayRejected);
+  } catch (error) {
+    onPlayRejected(error);
   }
 }
 

@@ -16,6 +16,8 @@ function harness(file, exports, extras = {}) {
     querySelector(id) {if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id);}
     querySelectorAll() {return [];}
     addEventListener(type, fn) {(this.handlers[type] ||= []).push(fn);}
+    removeEventListener(type, fn) {this.handlers[type]=(this.handlers[type] || []).filter(item=>item!==fn);}
+    getAttribute(name) {return this.attributes?.[name] ?? null;}
     setAttribute(name,value){(this.attributes ||= {})[name]=value;}
     fire(type, props={}) {for (const fn of this.handlers[type] || []) fn({type,pointerId:1,clientX:0,clientY:0,preventDefault(){},...props});}
     getBoundingClientRect(){return {left:0,top:0,width:390,height:760};}
@@ -473,9 +475,7 @@ test('层次二：主流程 3/4 进度提示、熊先生无线电派单、彩墨
 
   // 2) 第 4 个角落点亮并拉完横幅 -> 同时提醒设置彩蛋与熊先生商会加急派单 -> 彩墨溅屏派单卡弹出
   store.markCompleted('window');
-  h.api.townScene.options.onFinaleComplete();
-  await Promise.resolve();
-  await Promise.resolve();
+  await h.api.townScene.options.onFinaleComplete();
   assert.equal(radioBeeps,1);
   assert.equal(said.at(-1).length,3);
   assert.match(said.at(-1)[0],/右上角 ⚙️ 设置/);
@@ -499,6 +499,49 @@ test('层次二：主流程 3/4 进度提示、熊先生无线电派单、彩墨
   assert.equal(store.getState().finaleVideoWatched,true);
   assert.match(toasts.at(-1),/许愿圣诞树.*小白熊/);
   assert.match(base.e('#town-hint-text').textContent,/派送与特别加班都圆满完成/);
+});
+
+test('圣诞正片按需播放，重播不受上次请求干扰，超时才切入彩墨剧场',async()=>{
+  const base=harness('src/core/storage.js','ProgressStore,THEATER_META,THEATER_ORDER');
+  const h=harness('src/main.js','openFinaleVideoPlayer,FINALE_START_TIMEOUT_MS',{
+    ...base.api,
+    eggListMarkup:()=>'',
+    store:new base.api.ProgressStore(),
+    document:{getElementById:id=>base.e('#'+id)},
+    TownScene:class{resize(){}},
+    mountFinaleFallbackShow:()=>({stop(){}}),
+  });
+  const video=base.e('#finale-video-player');
+  const canvas=base.e('#finale-fallback-canvas');
+  const tag=base.e('#finale-video-tag');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const src=html.match(/id="finale-video-player"[^>]*data-src="([^"]+)"/)[1];
+  assert.ok(fs.statSync(path.join(root,src)).size>0);
+  video.setAttribute('data-src',src);
+  let rejectFirst;
+  video.play=()=>new Promise((_,reject)=>{rejectFirst=reject;});
+  assert.equal(video.getAttribute('src'),null);
+  h.api.openFinaleVideoPlayer();
+  assert.equal(video.getAttribute('src'),src);
+  assert.match(tag.textContent,/正在加载/);
+  base.e('#btn-close-finale-video').fire('click');
+  video.play=()=>Promise.resolve();
+  base.e('#btn-replay-finale-modal').fire('click');
+  rejectFirst(new Error('previous request failed'));
+  await Promise.resolve();
+  video.fire('playing');
+  assert.match(tag.textContent,/嘘/);
+  assert.equal(video.handlers.error.length,1);
+  assert.ok(canvas.classList.contains('hidden'));
+  assert.ok(![...h.timers.values()].some(t=>t.ms===h.api.FINALE_START_TIMEOUT_MS));
+  video.fire('ended');
+  assert.ok(!base.e('#finale-video-endbar').classList.contains('hidden'));
+  video.currentTime=45;
+  base.e('#btn-replay-finale-video').fire('click');
+  assert.equal(video.currentTime,0);
+  h.runTimer(h.api.FINALE_START_TIMEOUT_MS);
+  assert.ok(!canvas.classList.contains('hidden'));
+  assert.equal(video.handlers.error.length,0);
 });
 
 test('健壮性：地图画航线期间忽略第二根手指干扰，窗口失焦自动安全复位',()=>{
